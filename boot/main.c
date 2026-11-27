@@ -1,29 +1,34 @@
 /*
- * boot/main.c — Phase 0 / 最小 UEFI 应用
+ * boot/main.c — gnu-efi 版最小 UEFI 应用
  *
- * 这一课不调用任何 UEFI 服务，只操作 COM1 串口。
- * 目的：把「固件加载 PE」和「入口 ABI」这两件事单独验证出来。
+ * 与上一版的区别：
+ *   - 不再手写 UEFI 结构体，改用 gnu-efi 的 <efi.h>
+ *   - 用 InitializeLib + Print 输出到固件控制台（虚拟机屏幕）
+ *   - 串口保留：内核阶段没有 UEFI，仍需自己的串口驱动
  *
- * 验收：串口输出 "[boot] alive"
+ * 验收：屏幕出现 "[boot] screen alive"，串口出现 "[boot] alive"
  */
 
-typedef unsigned char      u8;
-typedef unsigned short     u16;
-typedef unsigned long long u64;
-
-#define EFIAPI __attribute__((ms_abi))
+#include <efi.h>
+#include <efilib.h>
 
 /* ---------------- 端口 I/O ---------------- */
 
-static inline void outb(u16 port, u8 value)
+static inline void outb(UINT16 port, UINT8 value)
 {
-    __asm__ volatile ("outb %0, %1" :: "a"(value), "Nd"(port));
+    __asm__ volatile ("outb %0, %1"
+                      :
+                      : "a"(value), "Nd"(port)
+                      : "memory");
 }
 
-static inline u8 inb(u16 port)
+static inline UINT8 inb(UINT16 port)
 {
-    u8 result;
-    __asm__ volatile ("inb %1, %0" : "=a"(result) : "Nd"(port));
+    UINT8 result;
+    __asm__ volatile ("inb %1, %0"
+                      : "=a"(result)
+                      : "Nd"(port)
+                      : "memory");
     return result;
 }
 
@@ -47,7 +52,7 @@ static void serial_putc(char c)
     /* LSR bit5 = 发送保持寄存器空 */
     while ((inb(COM1 + 5) & 0x20) == 0) {
     }
-    outb(COM1, (u8)c);
+    outb(COM1, (UINT8)c);
 }
 
 static void serial_puts(const char *s)
@@ -62,27 +67,15 @@ static void serial_puts(const char *s)
 
 /* ---------------- UEFI 入口 ---------------- */
 
-typedef void *EFI_HANDLE;
-typedef void *EFI_SYSTEM_TABLE;
-typedef u64   EFI_STATUS;
-
-/*
- * 这个指针会强迫链接器生成一条基址重定位（IMAGE_REL_AMD64_ADDR64），
- * 从而保证 PE 带 .reloc 段。
- *
- * 如果整个镜像没有任何重定位，固件只能在「首选基址」加载；一旦换个地址，
- * 它没有任何修正依据。先把这个隐患在最小程序里解决掉。
- */
-static const char alive_msg[] = "[boot] alive\n";
-static const char *volatile keep_reloc = alive_msg;
-
-EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st)
+EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
 {
-    (void)image;
-    (void)st;
+    /* gnu-efi 必须先初始化，之后 Print / BS / ST 才可用 */
+    InitializeLib(image, systab);
+
+    Print(L"[boot] screen alive\n");
 
     serial_init();
-    serial_puts(keep_reloc);
+    serial_puts("[boot] alive\n");
 
     /* 绝对不能返回：返回等于把控制权交还固件 */
     for (;;) {

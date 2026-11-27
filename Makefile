@@ -1,11 +1,12 @@
 # ============================================================
 #  微型操作系统 — Phase 0
 #  构建环境：WSL2 / Ubuntu (x86_64)
-#  产物：build/os.iso（UEFI 可启动）
+#  loader 使用 gnu-efi，产物：build/os.iso（UEFI 可启动）
 # ============================================================
 
-CLANG    ?= clang
-LLD_LINK ?= lld-link
+CC       := gcc
+LD       := ld
+OBJCOPY  := objcopy
 QEMU     ?= qemu-system-x86_64
 
 # OVMF 固件路径：Ubuntu 22.04+ 常见为 OVMF_CODE_4M.fd
@@ -14,19 +15,25 @@ OVMF ?= $(firstword $(wildcard \
         /usr/share/OVMF/OVMF_CODE_4M.fd \
         /usr/share/qemu/edk2-x86_64-code.fd))
 
+# gnu-efi 的 crt0 和链接脚本：不同发行版路径不同，自动定位
+EFI_CRT0 := $(firstword $(shell find /usr/lib -name 'crt0-efi-x86_64.o' 2>/dev/null))
+EFI_LDS  := $(firstword $(shell find /usr/lib -name 'elf_x86_64_efi.lds' 2>/dev/null))
+EFI_LIBDIR := $(dir $(EFI_CRT0))
+
+ifeq ($(EFI_CRT0),)
+$(warning gnu-efi not found; install with: sudo apt install gnu-efi)
+endif
+
 ifeq ($(OVMF),)
 $(warning OVMF firmware not found; override with OVMF=/path/to/OVMF_CODE.fd)
 endif
 
 BUILD := build
 
-EFI_CFLAGS := --target=x86_64-unknown-windows \
-              -ffreestanding \
-              -fno-builtin \
-              -fno-stack-protector \
-              -mno-red-zone \
-              -mno-stack-arg-probe \
-              -O2 -Wall -Wextra
+EFI_CFLAGS := -I/usr/include/efi -I/usr/include/efi/x86_64 \
+              -fPIC -fshort-wchar -ffreestanding \
+              -fno-stack-protector -mno-red-zone \
+              -O2 -Wall
 
 all: $(BUILD)/os.iso
 
@@ -34,10 +41,15 @@ $(BUILD):
 	mkdir -p $(BUILD)
 
 $(BUILD)/boot.o: boot/main.c | $(BUILD)
-	$(CLANG) $(EFI_CFLAGS) -c $< -o $@
+	$(CC) $(EFI_CFLAGS) -c $< -o $@
 
 $(BUILD)/BOOTX64.EFI: $(BUILD)/boot.o
-	$(LLD_LINK) /subsystem:efi_application /entry:efi_main /nodefaultlib /out:$@ $<
+	$(LD) -nostdlib -znocombreloc -T $(EFI_LDS) -shared -Bsymbolic \
+	      -o $(BUILD)/boot.so $(EFI_CRT0) $< \
+	      -L$(EFI_LIBDIR) -L/usr/lib -lefi -lgnuefi
+	$(OBJCOPY) -j .text -j .sdata -j .data -j .dynamic -j .dynsym \
+	           -j .rel -j .rela -j .reloc \
+	           --target=efi-app-x86_64 $(BUILD)/boot.so $@
 
 $(BUILD)/esp.img: $(BUILD)/BOOTX64.EFI tools/mkesp.sh
 	sh tools/mkesp.sh

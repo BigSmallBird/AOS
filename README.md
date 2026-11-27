@@ -15,8 +15,11 @@ Phase 0 进行中：
 
 ```bash
 sudo apt update
-sudo apt install -y clang lld llvm qemu-system-x86 ovmf xorriso mtools make
+sudo apt install -y gcc gnu-efi qemu-system-x86 ovmf xorriso mtools make
 ```
+
+> loader 使用 gnu-efi，**必须在 x86_64 的 Linux 上构建**。
+> ARM 主机（如 Orange Pi）生成的会是 AArch64 EFI，无法在 x86 VMware 上运行。
 
 ## 构建与运行
 
