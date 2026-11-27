@@ -1,0 +1,39 @@
+# object files
+*.o
+*.obj
+
+# elf / efi / binary firmware targets
+*.elf
+*.efi
+*.bin
+*.img
+*.iso
+*.rom
+
+# disassemble / map
+*.dis
+*.map
+*.lst
+
+# build 输出目录
+build/
+
+# editor backup
+*~
+*.swp
+*.swo
+
+# vscode / jetbrains
+.idea/
+.vscode/
+*.code-workspace
+
+# mac
+.DS_Store
+
+# qemu disk images
+*.qcow2
+*.raw
+
+# logs
+*.log
