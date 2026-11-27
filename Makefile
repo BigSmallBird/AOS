@@ -4,7 +4,8 @@
 #  loader 使用 gnu-efi，产物：build/os.iso（UEFI 可启动）
 # ============================================================
 
-CC       := gcc
+# 优先 gcc，没有则用 clang（gnu-efi 对两者都兼容）
+CC       := $(shell command -v gcc 2>/dev/null || command -v clang 2>/dev/null || echo gcc)
 LD       := ld
 OBJCOPY  := objcopy
 QEMU     ?= qemu-system-x86_64
