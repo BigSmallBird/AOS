@@ -1,5 +1,5 @@
 #!/bin/sh
-# 生成 FAT16 格式的 EFI 系统分区镜像
+# 生成 EFI 系统分区镜像
 set -eu
 
 BUILD=build
@@ -7,10 +7,9 @@ IMG="$BUILD/esp.img"
 
 rm -f "$IMG"
 
-# 16 MiB。不指定几何和 FAT 类型：
-# mformat 会按文件大小自动选择，UEFI 固件对 FAT12/16/32 都能读。
+# 16 MiB = 64 柱面 × 16 磁头 × 32 扇区 × 512 字节
 dd if=/dev/zero of="$IMG" bs=1M count=16 2>/dev/null
-mformat -i "$IMG" ::
+mformat -i "$IMG" -t 64 -h 16 -n 32 ::
 
 mmd -i "$IMG" ::/EFI
 mmd -i "$IMG" ::/EFI/BOOT
