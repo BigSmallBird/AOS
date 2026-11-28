@@ -31,7 +31,7 @@ endif
 
 BUILD := build
 
-EFI_CFLAGS := -I/usr/include/efi -I/usr/include/efi/x86_64 \
+EFI_CFLAGS := -I/usr/include/efi -I/usr/include/efi/x86_64 -Iinclude \
               -fPIC -fshort-wchar -ffreestanding \
               -fno-stack-protector -mno-red-zone \
               -O2 -Wall
@@ -75,7 +75,7 @@ $(BUILD)/kserial.o: kernel/serial.c kernel/serial.h kernel/io.h | $(BUILD)
 $(BUILD)/kernel.elf: $(KOBJS) kernel/linker.ld
 	$(LD) -m elf_x86_64 -T kernel/linker.ld -z max-page-size=0x1000 -o $@ $(KOBJS)
 
-$(BUILD)/esp.img: $(BUILD)/BOOTX64.EFI tools/mkesp.sh
+$(BUILD)/esp.img: $(BUILD)/BOOTX64.EFI $(BUILD)/kernel.elf tools/mkesp.sh
 	sh tools/mkesp.sh
 
 $(BUILD)/os.iso: $(BUILD)/esp.img tools/mkiso.sh

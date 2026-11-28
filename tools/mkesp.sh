@@ -14,3 +14,4 @@ mformat -i "$IMG" -t 64 -h 16 -n 32 ::
 mmd -i "$IMG" ::/EFI
 mmd -i "$IMG" ::/EFI/BOOT
 mcopy -i "$IMG" "$BUILD/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$IMG" "$BUILD/kernel.elf" ::/kernel.elf

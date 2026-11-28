@@ -23,7 +23,8 @@ echo "----- serial -----"
 cat "$LOG" 2>/dev/null || true
 echo "------------------"
 
-if grep -q "\[boot\] alive" "$LOG" 2>/dev/null; then
+if grep -q "\[boot\] jumping to kernel" "$LOG" 2>/dev/null &&
+   grep -q "\[os\] hello from kernel" "$LOG" 2>/dev/null; then
     echo "TEST PASS"
 else
     echo "TEST FAIL"
