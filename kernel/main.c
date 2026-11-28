@@ -12,6 +12,7 @@
 #include "boot_info.h"
 #include "console.h"
 #include "pmm.h"
+#include "vmm.h"
 #include "asm/gdt.h"
 #include "asm/idt.h"
 #include "asm/pic.h"
@@ -63,6 +64,15 @@ void kmain(struct boot_info *bi)
         pmm_free_page(test_page);
         console_puts("\n[os] PMM free after = ");
         console_hex(pmm_free_count());
+        console_puts("\n");
+
+        vmm_init(bi);
+        console_puts("[os] VMM enabled\n");
+
+        uint64_t post_vmm = pmm_alloc_page();
+        console_puts("[os] post-VMM alloc = ");
+        console_hex(post_vmm);
+        pmm_free_page(post_vmm);
         console_puts("\n");
     }
 
