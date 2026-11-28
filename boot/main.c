@@ -83,8 +83,12 @@ static void serial_hex(UINT64 value)
 
 static void halt_forever(void)
 {
+    /*
+     * 不用 hlt：如果中断被关闭，hlt 会让 VMware 判定
+     * "客户机操作系统已禁用 CPU"。忙等更安全，便于我们看日志。
+     */
     for (;;) {
-        __asm__ volatile ("hlt");
+        __asm__ volatile ("pause");
     }
 }
 

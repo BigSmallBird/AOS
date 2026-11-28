@@ -36,7 +36,13 @@ void kmain(struct boot_info *bi)
 
     serial_puts("[os] halted\n");
 
+    /*
+     * 这里不能用 hlt：
+     * entry.S 已经 cli，中断是关闭的，hlt 之后没有中断能唤醒 CPU。
+     * QEMU 会静静挂住，VMware 则会判定"客户机操作系统已禁用 CPU"并中止。
+     * 等 Phase 1 建立 IDT、开启中断后，再改成 sti + hlt。
+     */
     for (;;) {
-        __asm__ volatile ("hlt");
+        __asm__ volatile ("pause");
     }
 }

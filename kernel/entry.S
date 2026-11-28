@@ -23,8 +23,8 @@ _start:
     call kmain
 
 .Lhalt:
-    cli
-    hlt
+    /* 中断已关闭，不能用 hlt（VMware 会判定客户机禁用 CPU） */
+    pause
     jmp .Lhalt
 
 .size _start, . - _start
