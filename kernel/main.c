@@ -22,6 +22,7 @@ void kmain(struct boot_info *bi)
     } else if (bi->magic != BOOT_INFO_MAGIC) {
         console_puts("[os] ERROR: boot_info magic mismatch\n");
     } else {
+        console_puts("[BigSmallBird] Hello AOS");
         console_puts("[os] boot_info ok\n");
         console_puts("[os] mmap addr = ");
         console_hex(bi->mmap_addr);
