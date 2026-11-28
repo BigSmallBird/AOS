@@ -4,7 +4,7 @@
  * 当前所有异常都视为致命：打印现场后停机。
  * 后面做用户态时，page fault 等会改成"杀死进程"而不是停机。
  */
-#include "registers.h"
+#include "asm/registers.h"
 #include "console.h"
 
 static const char *const names[32] = {
@@ -50,7 +50,7 @@ void exception_dispatch(struct registers *regs)
 
     if (regs->vector < 32) {
         console_puts("  ");
-        console_puts((char *)names[regs->vector]);
+        console_puts(names[regs->vector]);
     }
 
     console_puts("\n[os] error  = ");

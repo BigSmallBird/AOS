@@ -10,7 +10,7 @@
  * TSS 等进入用户态时再加。
  */
 #include <stdint.h>
-#include "gdt.h"
+#include "asm/gdt.h"
 
 struct gdt_entry {
     uint16_t limit_low;

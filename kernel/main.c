@@ -11,8 +11,8 @@
 #include <stdint.h>
 #include "boot_info.h"
 #include "console.h"
-#include "gdt.h"
-#include "idt.h"
+#include "asm/gdt.h"
+#include "asm/idt.h"
 
 void kmain(struct boot_info *bi)
 {

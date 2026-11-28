@@ -5,8 +5,8 @@
  * 门类型 0x8E = 存在、DPL0、64 位中断门（进入时自动清 IF）。
  */
 #include <stdint.h>
-#include "idt.h"
-#include "registers.h"
+#include "asm/idt.h"
+#include "asm/registers.h"
 
 struct idt_entry {
     uint16_t offset_low;
