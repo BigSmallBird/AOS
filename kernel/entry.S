@@ -29,6 +29,8 @@ _start:
 
 .size _start, . - _start
 
+.section .note.GNU-stack,"",@progbits
+
 .section .bss
 .align 16
 stack_bottom:
