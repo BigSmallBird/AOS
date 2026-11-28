@@ -55,14 +55,14 @@ void kmain(struct boot_info *bi)
         console_puts("[os] PMM total pages = ");
         console_hex(pmm_total_pages());
         console_puts("\n[os] PMM free pages = ");
-        console_hex(pmm_free_pages());
+        console_hex(pmm_free_count());
 
         uint64_t test_page = pmm_alloc_page();
         console_puts("\n[os] PMM alloc = ");
         console_hex(test_page);
         pmm_free_page(test_page);
         console_puts("\n[os] PMM free after = ");
-        console_hex(pmm_free_pages());
+        console_hex(pmm_free_count());
         console_puts("\n");
     }
 

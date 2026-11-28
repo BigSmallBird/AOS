@@ -10,7 +10,7 @@
 void pmm_init(const struct boot_info *bi);
 
 uint64_t pmm_total_pages(void);
-uint64_t pmm_free_pages(void);
+uint64_t pmm_free_count(void);
 
 /* 返回物理地址；失败返回 0 */
 uint64_t pmm_alloc_page(void);
