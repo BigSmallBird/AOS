@@ -12,9 +12,57 @@
  */
 #include <efi.h>
 #include <efilib.h>
-#include <efigop.h>
 #include <elf.h>
 #include "boot_info.h"
+
+/*
+ * 某些 gnu-efi 版本没有 efigop.h，这里补一份最小 GOP 定义。
+ * 字段顺序必须与 UEFI 规范一致，否则读出来的帧缓冲参数是错的。
+ */
+typedef enum {
+    GopPixelRedGreenBlueReserved = 0,
+    GopPixelBlueGreenRedReserved = 1,
+    GopPixelBitMask              = 2,
+    GopPixelBltOnly              = 3,
+    GopPixelFormatMax            = 4
+} gop_pixel_format_t;
+
+typedef struct {
+    UINT32 RedMask;
+    UINT32 GreenMask;
+    UINT32 BlueMask;
+    UINT32 ReservedMask;
+} gop_pixel_bitmask_t;
+
+typedef struct {
+    UINT32 Version;
+    UINT32 HorizontalResolution;
+    UINT32 VerticalResolution;
+    gop_pixel_format_t PixelFormat;
+    gop_pixel_bitmask_t PixelInformation;
+    UINT32 PixelsPerScanLine;
+} gop_mode_info_t;
+
+typedef struct {
+    UINT32 MaxMode;
+    UINT32 Mode;
+    gop_mode_info_t *Info;
+    UINTN SizeOfInfo;
+    EFI_PHYSICAL_ADDRESS FrameBufferBase;
+    UINTN FrameBufferSize;
+} gop_mode_t;
+
+typedef struct {
+    void *QueryMode;
+    void *SetMode;
+    void *Blt;
+    gop_mode_t *Mode;
+} gop_protocol_t;
+
+static EFI_GUID gop_guid = {
+    0x9042a9de, 0x23dc, 0x4a38,
+    { 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a }
+};
 
 #define KERNEL_PATH     L"\\kernel.elf"
 #define MAX_KERNEL_SIZE (16u * 1024u * 1024u)
@@ -388,18 +436,18 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
     bi->image_size = image_size;
 
     /* 5.1 查询 GOP，把帧缓冲参数交给内核 */
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = NULL;
-    st = uefi_call_wrapper(BS->LocateProtocol, 3, &GraphicsOutputProtocol,
+    gop_protocol_t *gop = NULL;
+    st = uefi_call_wrapper(BS->LocateProtocol, 3, &gop_guid,
                            NULL, (void **)&gop);
     if (!EFI_ERROR(st) && gop != NULL && gop->Mode != NULL && gop->Mode->Info != NULL) {
-        EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info = gop->Mode->Info;
+        gop_mode_info_t *info = gop->Mode->Info;
 
         bi->fb_addr   = (UINT64)gop->Mode->FrameBufferBase;
         bi->fb_width  = info->HorizontalResolution;
         bi->fb_height = info->VerticalResolution;
         bi->fb_pitch  = (UINT64)info->PixelsPerScanLine * 4;
         bi->fb_bpp    = 32;
-        bi->fb_format = (info->PixelFormat == PixelBlueGreenRedReserved8BitPerColor) ? 0 : 1;
+        bi->fb_format = (info->PixelFormat == GopPixelBlueGreenRedReserved) ? 0 : 1;
 
         trace_hex("framebuffer", bi->fb_addr);
         trace_hex("fb width",    bi->fb_width);
