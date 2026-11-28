@@ -11,11 +11,19 @@
 #include <stdint.h>
 #include "boot_info.h"
 #include "console.h"
+#include "gdt.h"
+#include "idt.h"
 
 void kmain(struct boot_info *bi)
 {
     console_init(bi);
     console_puts("\n[os] hello from kernel\n");
+
+    gdt_init();
+    console_puts("[os] GDT loaded\n");
+
+    idt_init();
+    console_puts("[os] IDT loaded\n");
 
     if (bi == 0) {
         console_puts("[os] ERROR: boot_info is null\n");
@@ -34,6 +42,9 @@ void kmain(struct boot_info *bi)
         console_hex(bi->image_size);
         console_puts("\n");
     }
+
+    console_puts("[os] testing exception 0\n");
+    __asm__ volatile ("int $0");
 
     console_puts("[os] halted\n");
 

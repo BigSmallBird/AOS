@@ -59,10 +59,12 @@ KCC := $(shell command -v clang 2>/dev/null || command -v gcc 2>/dev/null || ech
 
 KCFLAGS := -m64 -ffreestanding -fno-builtin -fno-stack-protector \
            -fno-pic -fno-pie -mno-red-zone -mgeneral-regs-only \
-           -fno-asynchronous-unwind-tables -O2 -g -Wall -Wextra
+           -fno-asynchronous-unwind-tables -Iarch/x86_64/include \
+           -O2 -g -Wall -Wextra
 
 KOBJS := $(BUILD)/entry.o $(BUILD)/kmain.o $(BUILD)/kconsole.o \
-         $(BUILD)/kserial.o $(BUILD)/kfbcon.o
+         $(BUILD)/kserial.o $(BUILD)/kfbcon.o \
+         $(BUILD)/gdt.o $(BUILD)/idt.o $(BUILD)/isr.o $(BUILD)/exceptions.o
 
 $(BUILD)/entry.o: kernel/entry.S | $(BUILD)
 	$(KCC) $(KCFLAGS) -c $< -o $@
@@ -78,6 +80,18 @@ $(BUILD)/kserial.o: drivers/serial.c drivers/serial.h drivers/io.h | $(BUILD)
 
 $(BUILD)/kfbcon.o: drivers/fbcon.c drivers/fbcon.h drivers/font8x16.h include/boot_info.h | $(BUILD)
 	$(KCC) $(KCFLAGS) -Iinclude -Idrivers -c $< -o $@
+
+$(BUILD)/gdt.o: arch/x86_64/gdt.c arch/x86_64/include/asm/gdt.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/idt.o: arch/x86_64/idt.c arch/x86_64/include/asm/idt.h arch/x86_64/include/asm/registers.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/isr.o: arch/x86_64/isr.S | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/exceptions.o: arch/x86_64/exceptions.c arch/x86_64/include/asm/registers.h kernel/console.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -Iinclude -Ikernel -c $< -o $@
 
 $(BUILD)/kernel.elf: $(KOBJS) kernel/linker.ld
 	$(LD) -m elf_x86_64 -T kernel/linker.ld -z max-page-size=0x1000 -o $@ $(KOBJS)
