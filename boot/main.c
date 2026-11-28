@@ -12,6 +12,7 @@
  */
 #include <efi.h>
 #include <efilib.h>
+#include <efigop.h>
 #include <elf.h>
 #include "boot_info.h"
 
@@ -69,16 +70,6 @@ static void serial_puts(const char *s)
     }
 }
 
-static void serial_hex(UINT64 value)
-{
-    static const char digits[] = "0123456789abcdef";
-
-    serial_puts("0x");
-    for (int shift = 60; shift >= 0; shift -= 4) {
-        serial_putc(digits[(value >> shift) & 0xF]);
-    }
-}
-
 /* ---------------- 日志与停机 ---------------- */
 
 static void halt_forever(void)
@@ -92,29 +83,137 @@ static void halt_forever(void)
     }
 }
 
+/* ---------------- 时间戳与日志 ---------------- */
+
+/* ExitBootServices 之后固件服务失效，必须关闭屏幕输出 */
+static int g_screen = 1;
+
+static void clock_str(char *out)
+{
+    EFI_TIME now;
+
+    if (EFI_ERROR(uefi_call_wrapper(RT->GetTime, 2, &now, NULL))) {
+        const char *unknown = "??:??:??.???";
+        for (int i = 0; i < 12; i++) {
+            out[i] = unknown[i];
+        }
+        out[12] = 0;
+        return;
+    }
+
+    int n = 0;
+    out[n++] = (char)('0' + (now.Hour / 10) % 10);
+    out[n++] = (char)('0' + now.Hour % 10);
+    out[n++] = ':';
+    out[n++] = (char)('0' + (now.Minute / 10) % 10);
+    out[n++] = (char)('0' + now.Minute % 10);
+    out[n++] = ':';
+    out[n++] = (char)('0' + (now.Second / 10) % 10);
+    out[n++] = (char)('0' + now.Second % 10);
+    out[n++] = '.';
+    UINT32 ms = now.Nanosecond / 1000000U;
+    out[n++] = (char)('0' + (ms / 100) % 10);
+    out[n++] = (char)('0' + (ms / 10) % 10);
+    out[n++] = (char)('0' + ms % 10);
+    out[n] = 0;
+}
+
+static void hex_str(UINT64 value, char *out)
+{
+    static const char digits[] = "0123456789abcdef";
+
+    out[0] = '0';
+    out[1] = 'x';
+    for (int i = 0; i < 16; i++) {
+        out[2 + i] = digits[(value >> (60 - 4 * i)) & 0xF];
+    }
+    out[18] = 0;
+}
+
+/* 把窄字符串转成 CHAR16 后交给固件控制台；超过 127 字节截断 */
+static void screen_puts(const char *s)
+{
+    CHAR16 buf[128];
+    int n = 0;
+
+    if (!g_screen) {
+        return;
+    }
+
+    while (*s && n < 127) {
+        buf[n++] = (CHAR16)(UINT8)*s++;
+    }
+    buf[n] = 0;
+    Print(L"%s", buf);
+}
+
 static void trace(const char *msg)
 {
-    serial_puts("[boot] ");
+    char clock[16];
+    clock_str(clock);
+
+    serial_puts("[boot ");
+    serial_puts(clock);
+    serial_puts("] ");
     serial_puts(msg);
     serial_puts("\n");
+
+    screen_puts("[boot ");
+    screen_puts(clock);
+    screen_puts("] ");
+    screen_puts(msg);
+    screen_puts("\r\n");
 }
 
 static void trace_hex(const char *label, UINT64 value)
 {
-    serial_puts("[boot] ");
+    char clock[16];
+    char hex[19];
+
+    clock_str(clock);
+    hex_str(value, hex);
+
+    serial_puts("[boot ");
+    serial_puts(clock);
+    serial_puts("] ");
     serial_puts(label);
     serial_puts(" = ");
-    serial_hex(value);
+    serial_puts(hex);
     serial_puts("\n");
+
+    screen_puts("[boot ");
+    screen_puts(clock);
+    screen_puts("] ");
+    screen_puts(label);
+    screen_puts(" = ");
+    screen_puts(hex);
+    screen_puts("\r\n");
 }
 
 static void fail(const char *msg, EFI_STATUS status)
 {
-    serial_puts("\n[boot] ERROR: ");
+    char clock[16];
+    char hex[19];
+
+    clock_str(clock);
+    hex_str((UINT64)status, hex);
+
+    serial_puts("\n[boot ");
+    serial_puts(clock);
+    serial_puts("] ERROR: ");
     serial_puts(msg);
     serial_puts(" (status ");
-    serial_hex((UINT64)status);
+    serial_puts(hex);
     serial_puts(")\n");
+
+    screen_puts("\r\n[boot ");
+    screen_puts(clock);
+    screen_puts("] ERROR: ");
+    screen_puts(msg);
+    screen_puts(" (status ");
+    screen_puts(hex);
+    screen_puts(")\r\n");
+
     halt_forever();
 }
 
@@ -288,6 +387,27 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
     bi->image_base = image_base;
     bi->image_size = image_size;
 
+    /* 5.1 查询 GOP，把帧缓冲参数交给内核 */
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop = NULL;
+    st = uefi_call_wrapper(BS->LocateProtocol, 3, &GraphicsOutputProtocol,
+                           NULL, (void **)&gop);
+    if (!EFI_ERROR(st) && gop != NULL && gop->Mode != NULL && gop->Mode->Info != NULL) {
+        EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info = gop->Mode->Info;
+
+        bi->fb_addr   = (UINT64)gop->Mode->FrameBufferBase;
+        bi->fb_width  = info->HorizontalResolution;
+        bi->fb_height = info->VerticalResolution;
+        bi->fb_pitch  = (UINT64)info->PixelsPerScanLine * 4;
+        bi->fb_bpp    = 32;
+        bi->fb_format = (info->PixelFormat == PixelBlueGreenRedReserved8BitPerColor) ? 0 : 1;
+
+        trace_hex("framebuffer", bi->fb_addr);
+        trace_hex("fb width",    bi->fb_width);
+        trace_hex("fb height",   bi->fb_height);
+    } else {
+        trace("no GOP, screen output disabled");
+    }
+
     /* 6. 内存映射 —— 必须在退出前拿到，key 用于 ExitBootServices */
     UINTN mm_size = 0;
     UINTN mm_key = 0;
@@ -355,13 +475,15 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
         fail("ExitBootServices", st);
     }
 
+    /* 固件服务已经失效：从这里开始只能写串口 */
+    g_screen = 0;
     serial_puts("\n[boot] boot services exited\n");
 
     /* 8. 跳转。loader 与内核都是 SysV，boot_info 走 RDI */
     typedef void (*kernel_entry_t)(struct boot_info *);
     kernel_entry_t entry = (kernel_entry_t)(UINTN)entry_addr;
 
-    trace("jumping to kernel");
+    serial_puts("[boot] jumping to kernel\n");
     entry(bi);
 
     halt_forever();

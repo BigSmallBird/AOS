@@ -10,31 +10,31 @@
  */
 #include <stdint.h>
 #include "boot_info.h"
-#include "serial.h"
+#include "console.h"
 
 void kmain(struct boot_info *bi)
 {
-    serial_init();
-    serial_puts("\n[os] hello from kernel\n");
+    console_init(bi);
+    console_puts("\n[os] hello from kernel\n");
 
     if (bi == 0) {
-        serial_puts("[os] ERROR: boot_info is null\n");
+        console_puts("[os] ERROR: boot_info is null\n");
     } else if (bi->magic != BOOT_INFO_MAGIC) {
-        serial_puts("[os] ERROR: boot_info magic mismatch\n");
+        console_puts("[os] ERROR: boot_info magic mismatch\n");
     } else {
-        serial_puts("[os] boot_info ok\n");
-        serial_puts("[os] mmap addr = ");
-        serial_hex(bi->mmap_addr);
-        serial_puts("\n[os] mmap size = ");
-        serial_hex(bi->mmap_size);
-        serial_puts("\n[os] image base = ");
-        serial_hex(bi->image_base);
-        serial_puts("\n[os] image size = ");
-        serial_hex(bi->image_size);
-        serial_puts("\n");
+        console_puts("[os] boot_info ok\n");
+        console_puts("[os] mmap addr = ");
+        console_hex(bi->mmap_addr);
+        console_puts("\n[os] mmap size = ");
+        console_hex(bi->mmap_size);
+        console_puts("\n[os] image base = ");
+        console_hex(bi->image_base);
+        console_puts("\n[os] image size = ");
+        console_hex(bi->image_size);
+        console_puts("\n");
     }
 
-    serial_puts("[os] halted\n");
+    console_puts("[os] halted\n");
 
     /*
      * 这里不能用 hlt：
