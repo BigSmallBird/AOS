@@ -73,7 +73,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
     InitializeLib(image, systab);
 
     Print(L"[boot] screen alive\n");
-    Print(L"[BigSmallBird] HELLO UEFI")
+    Print(L"[BigSmallBird] HELLO UEFI");
 
     serial_init();
     serial_puts("[boot] alive\n");

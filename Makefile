@@ -36,7 +36,7 @@ EFI_CFLAGS := -I/usr/include/efi -I/usr/include/efi/x86_64 \
               -fno-stack-protector -mno-red-zone \
               -O2 -Wall
 
-all: $(BUILD)/os.iso
+all: $(BUILD)/os.iso $(BUILD)/kernel.elf
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -51,6 +51,29 @@ $(BUILD)/BOOTX64.EFI: $(BUILD)/boot.o
 	$(OBJCOPY) -j .text -j .sdata -j .data -j .dynamic -j .dynsym \
 	           -j .rel -j .rela -j .reloc \
 	           --target=efi-app-x86_64 $(BUILD)/boot.so $@
+
+# ---------------- 内核（ELF64） ----------------
+
+# 内核优先用 clang；没有则退到 gcc（x86_64 主机上两者都产出 ELF）
+KCC := $(shell command -v clang 2>/dev/null || command -v gcc 2>/dev/null || echo clang)
+
+KCFLAGS := -m64 -ffreestanding -fno-builtin -fno-stack-protector \
+           -fno-pic -fno-pie -mno-red-zone -mgeneral-regs-only \
+           -fno-asynchronous-unwind-tables -O2 -g -Wall -Wextra
+
+KOBJS := $(BUILD)/entry.o $(BUILD)/kmain.o $(BUILD)/kserial.o
+
+$(BUILD)/entry.o: kernel/entry.S | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/kmain.o: kernel/main.c include/boot_info.h kernel/serial.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -Iinclude -Ikernel -c $< -o $@
+
+$(BUILD)/kserial.o: kernel/serial.c kernel/serial.h kernel/io.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -Ikernel -c $< -o $@
+
+$(BUILD)/kernel.elf: $(KOBJS) kernel/linker.ld
+	$(LD) -m elf_x86_64 -T kernel/linker.ld -z max-page-size=0x1000 -o $@ $(KOBJS)
 
 $(BUILD)/esp.img: $(BUILD)/BOOTX64.EFI tools/mkesp.sh
 	sh tools/mkesp.sh
