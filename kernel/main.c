@@ -13,6 +13,8 @@
 #include "console.h"
 #include "asm/gdt.h"
 #include "asm/idt.h"
+#include "asm/pic.h"
+#include "asm/timer.h"
 
 void kmain(struct boot_info *bi)
 {
@@ -24,6 +26,12 @@ void kmain(struct boot_info *bi)
 
     idt_init();
     console_puts("[os] IDT loaded\n");
+
+    pic_remap();
+    console_puts("[os] PIC remapped\n");
+
+    timer_init(100);
+    console_puts("[os] timer started, 100 Hz\n");
 
     if (bi == 0) {
         console_puts("[os] ERROR: boot_info is null\n");
@@ -43,18 +51,14 @@ void kmain(struct boot_info *bi)
         console_puts("\n");
     }
 
-    console_puts("[os] testing exception 0\n");
-    __asm__ volatile ("int $0");
-
-    console_puts("[os] halted\n");
+    console_puts("[os] enabling interrupts\n");
+    __asm__ volatile ("sti");
 
     /*
-     * 这里不能用 hlt：
-     * entry.S 已经 cli，中断是关闭的，hlt 之后没有中断能唤醒 CPU。
-     * QEMU 会静静挂住，VMware 则会判定"客户机操作系统已禁用 CPU"并中止。
-     * 等 Phase 1 建立 IDT、开启中断后，再改成 sti + hlt。
+     * 中断已经开启，PIT 每 10ms 触发一次 IRQ0。
+     * hlt 会被定时器中断唤醒，不会再触发 VMware 的"禁用 CPU"。
      */
     for (;;) {
-        __asm__ volatile ("pause");
+        __asm__ volatile ("hlt");
     }
 }

@@ -24,7 +24,8 @@ cat "$LOG" 2>/dev/null || true
 echo "------------------"
 
 if grep -q "jumping to kernel" "$LOG" 2>/dev/null &&
-   grep -q "\[os\] hello from kernel" "$LOG" 2>/dev/null; then
+   grep -q "\[os\] hello from kernel" "$LOG" 2>/dev/null &&
+   grep -q "\[os\] ticks" "$LOG" 2>/dev/null; then
     echo "TEST PASS"
 else
     echo "TEST FAIL"

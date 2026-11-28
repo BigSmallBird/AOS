@@ -1,5 +1,5 @@
 #include "serial.h"
-#include "io.h"
+#include "asm/io.h"
 
 #define COM1 0x3F8
 

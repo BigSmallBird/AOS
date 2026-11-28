@@ -1,5 +1,5 @@
-#ifndef KERNEL_IO_H
-#define KERNEL_IO_H
+#ifndef ASM_IO_H
+#define ASM_IO_H
 
 #include <stdint.h>
 
@@ -24,6 +24,12 @@ static inline uint8_t inb(uint16_t port)
                       : "Nd"(port)
                       : "memory");
     return result;
+}
+
+/* 给老设备留一点反应时间：往 0x80 写一次空操作 */
+static inline void io_wait(void)
+{
+    outb(0x80, 0);
 }
 
 #endif

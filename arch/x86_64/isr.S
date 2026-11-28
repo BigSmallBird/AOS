@@ -56,6 +56,24 @@ ISR_NOERR 29
 ISR_NOERR 30
 ISR_NOERR 31
 
+/* 32..47：硬件 IRQ（PIC 重映射后） */
+ISR_NOERR 32
+ISR_NOERR 33
+ISR_NOERR 34
+ISR_NOERR 35
+ISR_NOERR 36
+ISR_NOERR 37
+ISR_NOERR 38
+ISR_NOERR 39
+ISR_NOERR 40
+ISR_NOERR 41
+ISR_NOERR 42
+ISR_NOERR 43
+ISR_NOERR 44
+ISR_NOERR 45
+ISR_NOERR 46
+ISR_NOERR 47
+
 isr_common:
     pushq %rax
     pushq %rbx
@@ -74,7 +92,7 @@ isr_common:
     pushq %r15
 
     movq %rsp, %rdi
-    call exception_dispatch
+    call interrupt_dispatch
 
     popq %r15
     popq %r14

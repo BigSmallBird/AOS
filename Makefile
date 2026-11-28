@@ -64,7 +64,8 @@ KCFLAGS := -m64 -ffreestanding -fno-builtin -fno-stack-protector \
 
 KOBJS := $(BUILD)/entry.o $(BUILD)/kmain.o $(BUILD)/kconsole.o \
          $(BUILD)/kserial.o $(BUILD)/kfbcon.o \
-         $(BUILD)/gdt.o $(BUILD)/idt.o $(BUILD)/isr.o $(BUILD)/exceptions.o
+         $(BUILD)/gdt.o $(BUILD)/idt.o $(BUILD)/isr.o $(BUILD)/exceptions.o \
+         $(BUILD)/pic.o $(BUILD)/irq.o $(BUILD)/timer.o
 
 $(BUILD)/entry.o: kernel/entry.S | $(BUILD)
 	$(KCC) $(KCFLAGS) -c $< -o $@
@@ -75,7 +76,7 @@ $(BUILD)/kmain.o: kernel/main.c kernel/console.h include/boot_info.h | $(BUILD)
 $(BUILD)/kconsole.o: kernel/console.c kernel/console.h drivers/serial.h drivers/fbcon.h include/boot_info.h | $(BUILD)
 	$(KCC) $(KCFLAGS) -Iinclude -Ikernel -Idrivers -c $< -o $@
 
-$(BUILD)/kserial.o: drivers/serial.c drivers/serial.h drivers/io.h | $(BUILD)
+$(BUILD)/kserial.o: drivers/serial.c drivers/serial.h arch/x86_64/include/asm/io.h | $(BUILD)
 	$(KCC) $(KCFLAGS) -Idrivers -c $< -o $@
 
 $(BUILD)/kfbcon.o: drivers/fbcon.c drivers/fbcon.h drivers/font8x16.h include/boot_info.h | $(BUILD)
@@ -91,6 +92,15 @@ $(BUILD)/isr.o: arch/x86_64/isr.S | $(BUILD)
 	$(KCC) $(KCFLAGS) -c $< -o $@
 
 $(BUILD)/exceptions.o: arch/x86_64/exceptions.c arch/x86_64/include/asm/registers.h kernel/console.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -Iinclude -Ikernel -c $< -o $@
+
+$(BUILD)/pic.o: arch/x86_64/pic.c arch/x86_64/include/asm/pic.h arch/x86_64/include/asm/io.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/irq.o: arch/x86_64/irq.c arch/x86_64/include/asm/irq.h arch/x86_64/include/asm/interrupts.h arch/x86_64/include/asm/pic.h | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
+
+$(BUILD)/timer.o: arch/x86_64/timer.c arch/x86_64/include/asm/timer.h kernel/console.h | $(BUILD)
 	$(KCC) $(KCFLAGS) -Iinclude -Ikernel -c $< -o $@
 
 $(BUILD)/kernel.elf: $(KOBJS) kernel/linker.ld
