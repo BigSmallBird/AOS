@@ -1,0 +1,2070 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyOS · 启动演示</title>
+<style>
+:root{
+  --bg:#0a0e0f; --panel:#111819; --panel-2:#172122; --line:#223133; --line-2:#304345;
+  --ink:#eef2ea; --ink-2:#b8c5be; --muted:#849791; --dim:#5d716c;
+  --amber:#ffb454; --amber-2:#ffd596; --amber-dim:rgba(255,180,84,.12); --amber-line:rgba(255,180,84,.42);
+  --mint:#8fe3bd; --mint-dim:rgba(143,227,189,.1); --mint-line:rgba(143,227,189,.3);
+  --danger:#ff8272;
+  --mono:"SF Mono","JetBrains Mono",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --gc:clamp(23px,3.1vh,38px);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1100px 520px at 10% -12%, rgba(255,180,84,.075), transparent 62%),
+    radial-gradient(900px 520px at 102% -4%, rgba(143,227,189,.05), transparent 58%),
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
+  background-size:auto,auto,46px 46px,46px 46px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.5) 55%,transparent 92%);
+  mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.5) 55%,transparent 92%);}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+h1,h2,h3,h4,p{margin:0}
+::selection{background:rgba(255,180,84,.3)}
+
+#app{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ---------- top bar ---------- */
+.topbar{flex:none;height:62px;display:flex;align-items:center;gap:18px;padding:0 22px;border-bottom:1px solid var(--line);background:rgba(10,14,15,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:20}
+.brand{display:flex;align-items:center;gap:11px;flex:none;min-width:0}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(180deg,#ffc06a,#f39c3d);display:grid;place-items:center;box-shadow:0 4px 14px rgba(255,180,84,.22), inset 0 1px 0 rgba(255,255,255,.35);flex:none}
+.logo svg{width:22px;height:16px;display:block}
+.brand-text{display:flex;align-items:baseline;gap:10px;white-space:nowrap;min-width:0}
+.brand-text strong{font:700 18px/1 var(--mono);letter-spacing:-.02em}
+.brand-text span{font-size:12.5px;color:var(--muted);padding-left:10px;border-left:1px solid var(--line-2)}
+.tabs{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.03);border:1px solid var(--line);padding:4px;border-radius:12px;margin:0 auto;min-width:0}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:9px;font-size:13.5px;font-weight:550;color:var(--muted);white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.tab i{font:600 10.5px var(--mono);font-style:normal;color:var(--dim);letter-spacing:.04em}
+.tab:hover{color:var(--ink-2)}
+.tab.active{color:var(--ink);background:linear-gradient(180deg,#243335,#1a2627);box-shadow:inset 0 0 0 1px var(--line-2),0 2px 8px rgba(0,0,0,.25)}
+.tab.active i{color:var(--amber)}
+.top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.sim-badge{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);padding:5px 10px;border-radius:99px;border:1px dashed var(--line-2);white-space:nowrap}
+.sim-badge i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px rgba(143,227,189,.14)}
+.top-actions .ghost{padding:7px 11px;font-size:12.5px;border-radius:9px}
+#aboutBtn{color:var(--muted)}
+#aboutBtn:hover{color:var(--ink)}
+
+/* ---------- generic buttons ---------- */
+.btn{font:600 13.5px var(--sans);border-radius:10px;padding:10px 15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;transition:background .15s,border-color .15s,color .15s,transform .05s,opacity .15s;white-space:nowrap;color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--amber);color:#1c1305;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px rgba(255,180,84,.12)}
+.btn.primary:hover{background:#ffc26e}
+.btn.ghost{background:rgba(255,255,255,.025);border-color:var(--line-2);color:var(--ink-2)}
+.btn.ghost:hover{background:var(--panel-2);color:var(--ink);border-color:#3f5658}
+.btn:disabled{opacity:.34;cursor:default;pointer-events:none}
+.btn.tiny{padding:6px 10px;font-size:12px;border-radius:8px}
+.btn svg{width:12px;height:12px;fill:currentColor;flex:none}
+
+/* ---------- main / views ---------- */
+#main{flex:1;min-height:0;position:relative}
+.view{height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#2a3c3e transparent}
+
+/* ---------- boot view ---------- */
+.view-boot{padding:12px 22px 16px;display:flex;flex-direction:column;gap:11px;overflow-y:auto}
+.stage-rail{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;flex:none}
+.rail-item{position:relative;text-align:left;padding:8px 9px 8px 12px;border-radius:10px;border:1px solid transparent;min-width:0;transition:background .15s,border-color .15s,color .15s}
+.rail-item::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:transparent;transition:background .15s}
+.rail-item .num{display:block;font:600 10px var(--mono);letter-spacing:.08em;color:var(--dim);margin-bottom:2px}
+.rail-item .nm{display:block;font-size:12.5px;font-weight:550;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail-item:hover{background:rgba(255,255,255,.035)}
+.rail-item.done{color:var(--ink-2)}
+.rail-item.done .num{color:#c99557}
+.rail-item.active{color:var(--ink);background:linear-gradient(180deg,rgba(255,180,84,.14),rgba(255,180,84,.045));border-color:var(--amber-line)}
+.rail-item.active::before{background:var(--amber)}
+.rail-item.active .num{color:var(--amber)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(330px,1fr);gap:14px;flex:1 0 auto;min-height:0;align-items:stretch}
+.monitor-col{display:flex;flex-direction:column;gap:11px;min-width:0;min-height:0}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 36%),var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
+.monitor-panel{padding:11px 12px 9px;display:flex;flex-direction:column;min-height:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;margin-bottom:9px;flex:none}
+.ph-title{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink);letter-spacing:.03em;white-space:nowrap}
+.ph-title .led{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(255,180,84,.14),0 0 10px rgba(255,180,84,.5)}
+.ph-title .led.mint{background:var(--mint);box-shadow:0 0 0 3px rgba(143,227,189,.13),0 0 10px rgba(143,227,189,.45)}
+.ph-sub{color:var(--muted);font-weight:500;margin-left:1px}
+.ph-meta{font:500 11px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.screen-wrap{position:relative;width:100%;aspect-ratio:16/10;background:#020504;border:1px solid #1f2e30;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 46px rgba(0,0,0,.65)}
+#fbCanvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.screen-fx{position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.4) 100%)}
+.screen-overlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:20px;background:radial-gradient(560px 300px at 50% 46%,rgba(255,180,84,.08),transparent 72%),rgba(4,8,7,.94)}
+.screen-overlay.compact{inset:auto auto 13px 13px;flex-direction:row;gap:8px;padding:7px 11px;border-radius:9px;border:1px solid var(--amber-line);background:rgba(8,13,12,.9);color:var(--amber-2);font:500 12px var(--mono);text-align:left;backdrop-filter:blur(4px)}
+.screen-overlay.compact .dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex:none}
+.screen-overlay.entry{background:radial-gradient(560px 300px at 50% 46%,rgba(143,227,189,.07),transparent 72%),rgba(4,8,7,.965)}
+.ov-kicker{font:600 11px var(--mono);letter-spacing:.22em;color:var(--amber);text-transform:uppercase}
+.entry .ov-kicker{color:var(--mint)}
+.ov-title{font-size:clamp(17px,1.8vw,23px);font-weight:650;color:var(--ink);letter-spacing:-.01em;line-height:1.4}
+.ov-title code{font:600 .92em var(--mono);color:var(--amber-2);background:rgba(255,180,84,.1);padding:1px 6px;border-radius:6px}
+.entry .ov-title code{color:var(--mint);background:rgba(143,227,189,.1)}
+.ov-sub{font-size:12.5px;color:var(--muted);line-height:1.6}
+.fw-bar{width:210px;height:3px;border-radius:3px;background:#1b2829;overflow:hidden;margin-top:6px}
+.fw-bar i{display:block;width:38%;height:100%;border-radius:3px;background:var(--amber);animation:fwSlide 1.7s ease-in-out infinite}
+@keyframes fwSlide{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+.fw-mark{width:44px;height:44px;border-radius:11px;background:linear-gradient(180deg,#ffc06a,#f39c3d);display:grid;place-items:center;margin-bottom:4px;box-shadow:0 8px 26px rgba(255,180,84,.25)}
+.fw-mark svg{width:27px;height:19px}
+.ov-regs{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.ov-regs span{font:500 11.5px var(--mono);color:var(--ink-2);background:rgba(255,255,255,.035);border:1px solid var(--line-2);padding:6px 9px;border-radius:8px;white-space:nowrap}
+.ov-regs b{color:var(--mint);font-weight:600;margin-right:4px}
+.scroll-toast{position:absolute;left:50%;top:16px;transform:translate(-50%,-10px);opacity:0;pointer-events:none;z-index:5;background:var(--amber);color:#1b1204;font:700 12.5px var(--sans);padding:7px 13px;border-radius:9px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
+.scroll-toast.show{opacity:1;transform:translate(-50%,0)}
+.monitor-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;font:500 11.5px var(--mono);color:var(--muted);flex:none;white-space:nowrap}
+.monitor-foot b{color:var(--ink);font-weight:600}
+.monitor-foot .foot-mid{color:var(--dim)}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none}
+#playBtn{min-width:116px}
+.speed-wrap{display:flex;align-items:center;gap:7px;margin-left:3px;font-size:12px;color:var(--muted)}
+.seg{display:flex;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{padding:5px 9px;font:600 12px var(--mono);color:var(--muted);border-radius:7px;transition:.12s}
+.seg button:hover{color:var(--ink-2)}
+.seg button.active{background:var(--amber-dim);color:var(--amber)}
+.keys{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--dim);font-size:12px;white-space:nowrap}
+kbd{font:600 10.5px var(--mono);color:var(--ink-2);background:#182324;border:1px solid var(--line-2);border-bottom-width:2px;padding:1px 6px;border-radius:5px;min-width:20px;text-align:center}
+.side-col{display:flex;flex-direction:column;gap:11px;min-width:0;min-height:0}
+.serial-panel{flex:1 1 0;min-height:150px;display:flex;flex-direction:column;overflow:hidden}
+.serial-panel .panel-head{padding:10px 14px 0;margin-bottom:8px}
+.serial-log{flex:1;min-height:0;overflow-y:auto;padding:8px 14px 12px;font:12.5px/1.7 var(--mono);color:#93e2ba;background:linear-gradient(180deg,rgba(143,227,189,.028),transparent 30%),#050b09;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:#28403b transparent}
+.sline.new{animation:lineIn .2s ease both}
+.sline.l-boot{color:#d9bd8c}
+.sline.l-hand{color:#ffd08a;font-weight:600}
+.sline.l-os{color:#8fe3bd}
+.sline.l-os.tick{color:#b9f0d5}
+.sline.l-err{color:var(--danger)}
+.sline.l-blank{height:9px;overflow:hidden}
+@keyframes lineIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.explain-panel{padding:13px 16px 14px;display:flex;flex-direction:column;gap:9px;flex:none}
+.ex-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.eyebrow{font:600 11px var(--mono);letter-spacing:.09em;color:var(--amber);text-transform:uppercase}
+.stage-count{font:600 11px var(--mono);color:var(--dim);letter-spacing:.06em}
+.explain-panel h3{font-size:clamp(18px,1.45vw,21px);font-weight:650;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}
+.explain-panel p{font-size:13.5px;line-height:1.72;color:var(--ink-2)}
+.telemetry{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:1px}
+.tel{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:9px;padding:6px 9px 7px;min-width:0}
+.tel span{display:block;font:500 10.5px var(--sans);color:var(--muted);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tel b{display:block;font:600 11.5px/1.45 var(--mono);color:var(--ink);overflow-wrap:anywhere;font-weight:600}
+.tel b.amb{color:var(--amber-2)}
+.src-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--dim);padding-top:1px}
+.src-row code{font:500 11px var(--mono);color:#bfe8d4;background:rgba(143,227,189,.065);border:1px solid rgba(143,227,189,.16);padding:2px 7px;border-radius:6px}
+
+/* ---------- shared lab layout ---------- */
+.view-lab{padding:15px 26px 24px}
+.lab-inner{max-width:1580px;margin:0 auto}
+.lab-head{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:13px}
+.lab-head h2{font-size:clamp(22px,2.1vw,31px);font-weight:680;letter-spacing:-.02em;line-height:1.22;margin:6px 0 5px}
+.lab-sub{margin:0;max-width:880px;color:var(--ink-2);font-size:14.5px;line-height:1.68}
+.lab-sub b{color:var(--ink);font-weight:600}
+.lab-sub code,.fine code,.dlg-body code{font:500 .9em var(--mono);color:var(--amber-2);background:rgba(255,180,84,.08);padding:1px 5px;border-radius:5px}
+.head-pills{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;padding-bottom:4px;flex:none}
+.pill{font:500 12px var(--sans);color:var(--ink-2);background:rgba(255,255,255,.03);border:1px solid var(--line);padding:6px 10px;border-radius:99px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.pill.soft{color:var(--muted)}
+.lab-grid{display:grid;gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 34%),var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 18px 17px;min-width:0;box-shadow:0 12px 32px rgba(0,0,0,.14)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.card-head h4{margin:0;font-size:13.5px;font-weight:620;color:var(--ink);letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+.card-head h4::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(255,180,84,.12);flex:none}
+.card-head .meta{font:500 11px var(--mono);color:var(--muted);letter-spacing:.02em;text-align:right}
+.fine{font-size:12px;color:var(--muted);line-height:1.68;margin:10px 0 0}
+
+/* ---------- ELF view ---------- */
+.elf-grid{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr)}
+.elf-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.chk{background:rgba(143,227,189,.05);border:1px solid var(--mint-line);border-radius:10px;padding:8px 9px;min-width:0}
+.chk b{display:block;font:700 11.5px var(--mono);color:var(--mint);margin-bottom:2px}
+.chk span{display:block;font:500 10.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-strip{margin-bottom:14px}
+.file-bar{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line-2);background:#0b1213}
+.file-bar .seg-part{display:flex;align-items:center;justify-content:center;font:600 11px var(--mono);color:var(--muted);border-right:1px solid rgba(255,255,255,.06);white-space:nowrap;overflow:hidden}
+.file-bar .seg-part:last-child{border-right:0}
+.file-bar .hdr{width:14%;color:var(--ink-2);background:rgba(255,255,255,.035)}
+.file-bar .gap{width:46%;color:var(--dim)}
+.file-bar .target{width:24%;background:var(--amber-dim);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-line)}
+.file-bar .target.pulse{animation:tPulse 1s ease}
+@keyframes tPulse{0%{background:rgba(255,180,84,.42)}100%{background:var(--amber-dim)}}
+.file-bar .tail{flex:1}
+.file-cap{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font:500 11px var(--mono);color:var(--muted);flex-wrap:wrap}
+.ph-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.ph-table td{padding:7px 8px;border-top:1px solid rgba(255,255,255,.055);vertical-align:middle}
+.ph-table td:first-child{font:600 12px var(--mono);color:var(--muted);width:24%}
+.ph-table td:nth-child(2){font:600 12.5px var(--mono);color:var(--ink);white-space:nowrap}
+.ph-table td.note{color:var(--muted);font-size:12px;text-align:right}
+.ph-table tr.strong td:nth-child(2){color:var(--amber)}
+.code-card pre.code{margin:0;font:12.5px/1.8 var(--mono);color:#b9c8c2;overflow-x:auto;white-space:pre;background:#0a1112;border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+pre.code .cm{color:#5f756f}
+pre.code .fn{color:var(--mint)}
+pre.code .ln{display:inline-block;padding:0 4px;margin:0 -4px;border-radius:4px;transition:.2s}
+pre.code .ln.hl{background:var(--amber-dim);color:var(--amber-2);box-shadow:inset 2px 0 var(--amber)}
+.mem-wrap{position:relative}
+.mem-grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px}
+.mcell{border-radius:6px;padding:8px 0 7px;text-align:center;font:600 11px var(--mono);transition:background .35s,border-color .35s,color .35s,transform .25s;border:1px solid var(--line);user-select:none;cursor:default}
+.mcell.dirty{background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 5px,rgba(255,255,255,.015) 5px 10px);color:#8b9c96;border-color:#2a3a3c}
+.mcell.zero{background:rgba(143,227,189,.045);color:#88b9a5;border-color:rgba(143,227,189,.22)}
+.mcell.file{background:var(--amber);color:#1c1305;border-color:#ffd08d;box-shadow:0 4px 14px rgba(255,180,84,.18);transform:translateY(-1px)}
+.mem-flag{height:19px;margin-bottom:4px;text-align:right;font:600 10.5px var(--mono);color:var(--amber);opacity:0;transition:opacity .3s;white-space:nowrap}
+.mem-flag.show{opacity:1}
+.mboundary{position:absolute;left:-3px;right:-3px;top:calc(25% - 3px);border-top:1px dashed var(--amber-line);pointer-events:none;opacity:0;transition:opacity .3s}
+.mem-wrap.show-bound .mboundary{opacity:1}
+.mem-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:var(--muted)}
+.mem-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid}
+.lg-dirty{background:repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 3px,rgba(255,255,255,.03) 3px 6px);border-color:#3a4c4e!important}
+.lg-zero{background:rgba(143,227,189,.12);border-color:rgba(143,227,189,.4)!important}
+.lg-file{background:var(--amber);border-color:var(--amber)!important}
+.mem-readout{font:500 11.5px var(--mono);color:var(--ink-2);background:#0a1112;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:12px 0 13px;min-height:35px;display:flex;align-items:center}
+.step-box{border-top:1px solid var(--line);padding-top:13px}
+.step-box h3{font-size:clamp(16px,1.35vw,19px);letter-spacing:-.01em;line-height:1.35;margin:5px 0 6px}
+.step-box p{font-size:13.5px;line-height:1.7;color:var(--ink-2);min-height:70px}
+.step-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px}
+.step-pills{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
+.step-pill{font:600 11.5px var(--sans);color:var(--muted);background:rgba(0,0,0,.2);border:1px solid var(--line);padding:6px 10px;border-radius:8px;transition:.15s;white-space:nowrap}
+.step-pill:hover{color:var(--ink-2)}
+.step-pill.active{color:var(--amber);border-color:var(--amber-line);background:var(--amber-dim)}
+.step-pill.done{color:var(--ink-2)}
+.step-pill i{font-style:normal;font-family:var(--mono);margin-right:4px;opacity:.75}
+
+/* ---------- glyph view ---------- */
+.glyph-layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.glyph-card{display:flex;flex-direction:column;min-height:0}
+.glyph-stage{display:flex;flex-direction:column;align-items:center;padding:2px 0 4px;overflow-x:auto}
+.glyph-cols,.glyph-grid{display:grid;grid-template-columns:30px repeat(8,var(--gc)) 56px;gap:3px}
+.glyph-cols{margin-bottom:4px;font:600 10px var(--mono);color:var(--dim);text-align:center;align-items:end}
+.glyph-cols .gh{padding-bottom:2px}
+.glyph-cols .gh b{display:block;color:var(--muted);font-weight:600}
+.grow-label{display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font:500 10px var(--mono);color:var(--dim)}
+.gbit{width:var(--gc);height:var(--gc);border-radius:4px;border:1px solid #1f2d2f;background:#070d0d;transition:background .1s,border-color .1s,transform .1s,opacity .1s,box-shadow .1s;position:relative}
+.gbit.on{background:#eef3e8;border-color:#eef3e8;box-shadow:0 0 0 1px rgba(238,243,232,.16),0 0 10px rgba(238,243,232,.08)}
+.gbit.off{background:#070d0d}
+.gbit.off:hover,.gbit.on:hover{border-color:var(--amber-line)}
+.gbit.pending{background:transparent;border:1px dashed #263638;opacity:.5;cursor:default}
+.gbit.hover{border-color:var(--amber-line);outline:2px solid rgba(255,180,84,.28);outline-offset:1px}
+.gbit.scanning{border-color:var(--amber)!important;box-shadow:0 0 0 2px rgba(255,180,84,.55),0 0 16px rgba(255,180,84,.38)!important;transform:scale(1.08);z-index:2}
+.ghex{display:flex;align-items:center;padding-left:7px;font:600 11px var(--mono);color:var(--muted)}
+.ghex.changed{color:var(--amber)}
+.ghex.scan{color:var(--amber-2)}
+.scan-bar{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+.scan-track{height:3px;border-radius:3px;background:#1b2829;overflow:hidden;margin-bottom:8px}
+.scan-track i{display:block;height:100%;width:0;background:var(--amber);transition:width .06s linear}
+#scanReadout{font:500 11.5px var(--mono);color:var(--ink-2);line-height:1.6;display:block;min-height:19px}
+#scanReadout b{color:var(--amber);font-weight:600}
+.glyph-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.char-field{display:flex;align-items:center;gap:7px;background:#0a1112;border:1px solid var(--line-2);border-radius:10px;padding:3px 4px 3px 10px;font-size:12px;color:var(--muted)}
+.char-field input{width:38px;height:32px;text-align:center;font:700 17px var(--mono);color:var(--amber);background:rgba(255,180,84,.08);border:1px solid var(--amber-line);border-radius:7px;outline:none}
+.quick-chars{display:flex;gap:4px}
+.quick-chars button{width:29px;height:34px;font:600 13px var(--mono);color:var(--ink-2);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;transition:.12s}
+.quick-chars button:hover{color:var(--ink);border-color:var(--line-2);background:var(--panel-2)}
+.quick-chars button.active{color:var(--amber);border-color:var(--amber-line);background:var(--amber-dim)}
+#glyphReset{margin-left:auto}
+.addr-box{font:12px/1.95 var(--mono);color:var(--ink-2);background:#0a1112;border:1px solid var(--line);border-radius:10px;padding:10px 13px;overflow-x:auto;white-space:nowrap}
+.addr-box .dim{color:var(--dim)}
+.addr-box .amb{color:var(--amber)}
+.addr-box .mint{color:var(--mint)}
+.addr-box .res{color:var(--ink);font-weight:700;border-top:1px dashed var(--line-2);margin-top:4px;padding-top:4px;display:block}
+.flow{font-size:12.5px;line-height:1.6;color:var(--ink-2)}
+.flow-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.flow code{font:600 11.5px var(--mono);background:rgba(0,0,0,.25);border:1px solid var(--line);padding:4px 8px;border-radius:7px;color:var(--ink);white-space:nowrap}
+.flow code.amb{color:var(--amber);border-color:var(--amber-line);background:var(--amber-dim)}
+.flow code.mint{color:var(--mint);border-color:var(--mint-line);background:var(--mint-dim)}
+.flow .arr{color:var(--dim);font-family:var(--mono)}
+.fork{display:flex;flex-direction:column;gap:5px}
+.flow-note{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.65}
+
+/* ---------- scroll view ---------- */
+.scroll-layout{grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr)}
+.fb-card{padding-bottom:16px}
+.fb-body{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.fb-figure{display:flex;flex-direction:column;align-items:center;flex:none}
+.fb-grid{display:grid;grid-template-columns:62px auto;grid-template-rows:20px auto;column-gap:8px;row-gap:5px}
+.fb-cols{grid-column:2;display:grid;grid-template-columns:8fr 8fr 4fr;font:600 10.5px var(--mono);color:var(--muted);text-align:center;align-items:end}
+.fb-cols .pad{color:#8aa7c2}
+.fb-rows{grid-row:2;display:grid;grid-template-rows:1fr 1fr;font:600 10.5px var(--mono);color:var(--muted);text-align:right;align-items:center;padding-right:2px;line-height:1.4;white-space:nowrap}
+.fb-canvas-wrap{grid-column:2;grid-row:2;position:relative;width:clamp(230px,21vw,300px);aspect-ratio:20/32;border-radius:6px;overflow:hidden;border:1px solid #26383a;background:#050a09;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.fb-canvas-wrap canvas{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:crosshair}
+.fb-cursor{position:absolute;border:2px solid var(--amber);border-radius:3px;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 14px rgba(255,180,84,.3);transition:left .16s ease,top .16s ease;z-index:2}
+.fb-toast{position:absolute;left:50%;top:77%;transform:translate(-50%,-50%) scale(.92);opacity:0;pointer-events:none;background:var(--amber);color:#1b1204;font:700 12px var(--sans);padding:8px 12px;border-radius:8px;transition:.2s;white-space:nowrap;z-index:3;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+.fb-toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.fb-foot-label{margin-top:9px;font:500 11px var(--mono);color:var(--muted);text-align:center}
+.fb-side{flex:1;min-width:190px;display:flex;flex-direction:column;gap:11px}
+.kvs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kv{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
+.kv span{display:block;font:500 10.5px var(--mono);color:var(--muted);margin-bottom:2px}
+.kv b{font:600 13px var(--mono);color:var(--ink)}
+.kv b.amb{color:var(--amber)}
+.kv.wide{grid-column:1/-1}
+.legend-box{border-top:1px solid var(--line);padding-top:11px;display:grid;gap:6px;font-size:12px;color:var(--ink-2)}
+.legend-box div{display:flex;align-items:center;gap:8px}
+.legend-box i{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid}
+.lg-vis-on{background:#eef3e9;border-color:#eef3e9!important}
+.lg-vis-off{background:#050a09;border-color:#2c3d3f!important}
+.lg-pad{background:#122024;border-color:#2c4a52!important}
+.cell-info{font:500 11.5px/1.65 var(--mono);color:var(--ink-2);background:#0a1112;border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:58px}
+.cell-info b{color:var(--amber);font-weight:600}
+.key-row{display:flex;gap:5px;flex-wrap:wrap}
+.key-row button{min-width:38px;height:36px;padding:0 9px;font:600 13px var(--mono);color:var(--ink);background:rgba(255,255,255,.035);border:1px solid var(--line-2);border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:.1s}
+.key-row button small{font:500 10px var(--mono);color:var(--muted)}
+.key-row button:hover{background:var(--panel-2);border-color:#456063}
+.key-row button:active{transform:translateY(1px);background:var(--amber-dim);border-color:var(--amber-line)}
+.type-row{display:flex;align-items:center;gap:10px;margin-top:9px}
+.type-row input{flex:1;min-width:0;height:36px;background:#0a1112;border:1px solid var(--line-2);border-radius:9px;padding:0 11px;color:var(--ink);font:500 12.5px var(--sans);outline:none}
+.type-row input:focus{border-color:var(--amber-line);box-shadow:0 0 0 2px rgba(255,180,84,.12)}
+.type-row input::placeholder{color:var(--dim)}
+.type-row .meta{font:500 11px var(--mono);color:var(--muted);white-space:nowrap}
+.test-actions{display:flex;gap:6px}
+.test-list{display:flex;flex-direction:column;gap:3px}
+.trow{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:6px 9px;border-radius:9px;border:1px solid transparent;transition:background .12s,border-color .12s}
+.trow:hover{background:rgba(255,255,255,.035)}
+.trow.selected{background:rgba(255,255,255,.04);border-color:var(--line-2)}
+.trow .tn{font:600 10.5px var(--mono);color:var(--dim);width:18px;flex:none}
+.trow .tt{font-size:12.5px;color:var(--ink-2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .ts{font:600 11px var(--mono);color:var(--dim);min-width:52px;text-align:right;flex:none}
+.trow.pass .ts,.trow.pass .tn{color:var(--mint)}
+.trow.fail .ts,.trow.fail .tn{color:var(--danger)}
+.trow.running{border-color:var(--amber-line);background:var(--amber-dim)}
+.trow.running .ts{color:var(--amber)}
+.test-detail{margin-top:9px;border-top:1px solid var(--line);padding-top:9px;font-size:12.5px;line-height:1.68;color:var(--ink-2);min-height:62px}
+.test-detail b{color:var(--ink)}
+.test-detail .ok{color:var(--mint);font-weight:600}
+.test-detail .bad{color:var(--danger);font-weight:600}
+
+/* ---------- tables view ---------- */
+.tables-layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.tables-layout .stack{gap:12px}
+.tables-layout .card{padding:13px 16px 14px}
+.tables-layout .card-head{margin-bottom:9px}
+.gdt-list{display:flex;flex-direction:column;gap:8px}
+.gdt-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:11px}
+.gdt-row.null{opacity:.72}
+.gdt-sel{font:700 16px var(--mono);color:var(--amber);letter-spacing:-.02em}
+.gdt-row.null .gdt-sel{color:var(--dim)}
+.gdt-name{font-size:13.5px;font-weight:620;color:var(--ink);line-height:1.35}
+.gdt-role{font:500 11px/1.55 var(--mono);color:var(--muted);margin-top:3px}
+.gdt-raw{font:600 11.5px var(--mono);color:var(--ink-2);text-align:right;white-space:nowrap}
+.gdt-raw small{display:block;font:500 10px var(--mono);color:var(--dim);margin-bottom:3px}
+.info-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:11px}
+.info-cell{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.info-cell span{display:block;font:500 10.5px var(--mono);color:var(--muted);margin-bottom:2px}
+.info-cell b{font:600 12px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.flow-steps{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font:500 11.5px var(--mono);color:var(--ink-2)}
+.flow-steps .fs{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:8px;padding:6px 8px;white-space:nowrap}
+.flow-steps .fs b{color:var(--amber);font-weight:600;margin-right:4px}
+.flow-steps .arr{color:var(--dim)}
+.reg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.reg-chip{font:600 11.5px var(--mono);color:var(--ink);background:rgba(255,255,255,.035);border:1px solid var(--line-2);padding:5px 9px;border-radius:7px;white-space:nowrap}
+.reg-chip em{font-style:normal;color:var(--amber);margin-left:5px}
+.reg-chip.dim{color:var(--muted);font-weight:500}
+.idt-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.iv{position:relative;text-align:left;padding:5px 7px 4px;min-height:41px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:8px;transition:.12s;min-width:0}
+.iv:hover{border-color:var(--line-2);background:rgba(255,255,255,.04)}
+.iv .vhex{display:block;font:600 10.5px var(--mono);color:var(--muted)}
+.iv .vname{display:block;font:600 11.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.iv.ex{border-left:2px solid #3b4d50}
+.iv.irq{border-left:2px solid var(--mint-line);background:rgba(143,227,189,.035)}
+.iv.irq .vhex{color:#6fb59b}
+.iv.irq .vname{color:var(--ink)}
+.iv.timer{background:rgba(255,180,84,.09);border-color:var(--amber-line)}
+.iv.timer .vhex,.iv.timer .vname{color:var(--amber)}
+.iv.timer::after{content:'';position:absolute;right:6px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 3px rgba(255,180,84,.18)}
+.iv.selected{border-color:var(--amber)!important;box-shadow:0 0 0 1px var(--amber-line),0 0 16px rgba(255,180,84,.12);background:rgba(255,180,84,.1)}
+.iv.selected .vname,.iv.selected .vhex{color:var(--ink)}
+.idt-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}
+.idt-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.idt-detail{margin-top:9px;background:#0a1112;border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+.id-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:6px}
+.id-vec{font:700 14px var(--mono);color:var(--amber)}
+.id-name{font-size:13px;font-weight:600;color:var(--ink)}
+.id-handler{font:500 11.5px var(--mono);color:var(--mint);margin-left:auto}
+.id-gate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.id-gate div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:7px;padding:4px 7px;min-width:0}
+.id-gate span{display:block;font:500 10px var(--mono);color:var(--muted)}
+.id-gate b{display:block;font:600 11.5px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.id-note{margin:6px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.pic-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pic-box{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.pic-box b{display:block;font:600 12.5px var(--sans);color:var(--ink);margin-bottom:3px}
+.pic-box span{font:500 11.5px var(--mono);color:var(--ink-2);line-height:1.6;display:block}
+.pic-box em{font-style:normal;color:var(--amber)}
+.pic-note{margin:7px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.pic-note b{color:var(--mint);font-weight:600}
+
+/* ---------- dialog ---------- */
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:18px;padding:0;width:min(690px,92vw);max-height:86dvh;box-shadow:0 30px 90px rgba(0,0,0,.65);overflow:hidden}
+dialog::backdrop{background:rgba(3,6,7,.74);backdrop-filter:blur(4px)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line)}
+.dlg-head h3{font-size:17px;font-weight:650}
+.dlg-head button{width:32px;height:32px;border-radius:8px;color:var(--muted);font-size:14px}
+.dlg-head button:hover{background:var(--panel-2);color:var(--ink)}
+.dlg-body{padding:16px 20px 20px;overflow-y:auto;max-height:calc(86dvh - 59px);font-size:13.5px;line-height:1.78;color:var(--ink-2)}
+.dlg-body p{margin:0 0 11px}
+.dlg-body p:last-child{margin-bottom:0}
+.dlg-body b{color:var(--ink)}
+.dlg-body code{font:500 12px var(--mono);color:var(--mint);background:rgba(143,227,189,.08);padding:1px 5px;border-radius:5px}
+
+/* ---------- responsive ---------- */
+@media (max-width:1400px){
+  .keys{display:none}
+  .brand-text span{font-size:12px}
+}
+@media (max-width:1280px){
+  .tab i{display:none}
+  .tab{padding:7px 11px;font-size:13px}
+  .brand-text span{display:none}
+  .topbar{gap:12px;padding:0 16px}
+  .view-boot{padding-left:16px;padding-right:16px}
+  .view-lab{padding-left:18px;padding-right:18px}
+}
+@media (max-width:1080px){
+  body{overflow:auto}
+  #app{height:auto;min-height:100dvh;overflow:visible}
+  #main{flex:none}
+  .view{height:auto;overflow:visible}
+  .topbar{height:auto;min-height:56px;flex-wrap:wrap;padding:9px 14px;gap:8px 12px}
+  .tabs{order:3;width:100%;margin:0;overflow-x:auto}
+  .sim-badge{display:none}
+  .stage-rail{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .workspace{grid-template-columns:1fr}
+  .serial-panel{height:250px;flex:none}
+  .lab-head{flex-direction:column;align-items:flex-start;gap:10px}
+  .head-pills{justify-content:flex-start}
+  .elf-grid,.glyph-layout,.scroll-layout,.tables-layout{grid-template-columns:1fr}
+  .keys{display:none}
+}
+@media (max-width:640px){
+  .view-boot,.view-lab{padding:12px 12px 24px}
+  .stage-rail{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .elf-checks{grid-template-columns:repeat(2,1fr)}
+  .idt-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card{padding:13px 13px 15px}
+  .gdt-row{grid-template-columns:48px minmax(0,1fr);gap:8px}
+  .gdt-raw{grid-column:1/-1;text-align:left;white-space:normal}
+  .id-gate{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .monitor-foot .foot-mid{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 7 5" shape-rendering="crispEdges" fill="#1c1305"><rect x="0" y="0" width="1" height="5"/><rect x="6" y="0" width="1" height="5"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/></svg>
+      </div>
+      <div class="brand-text"><strong>MyOS</strong><span>Bootloader 与早期屏幕输出</span></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="演示视图">
+      <button class="tab active" data-view="boot" role="tab" aria-selected="true"><i>01</i>启动演示</button>
+      <button class="tab" data-view="elf" role="tab" aria-selected="false"><i>02</i>ELF 装载</button>
+      <button class="tab" data-view="glyph" role="tab" aria-selected="false"><i>03</i>字模画字</button>
+      <button class="tab" data-view="scroll" role="tab" aria-selected="false"><i>04</i>滚屏实验</button>
+      <button class="tab" data-view="tables" role="tab" aria-selected="false"><i>05</i>GDT / IDT</button>
+    </nav>
+    <div class="top-actions">
+      <span class="sim-badge" title="依据 MyOS 源码行为编写的交互式演示，并非虚拟机实机录屏"><i></i>源码行为模拟</span>
+      <button class="btn ghost" id="aboutBtn">演示说明</button>
+      <button class="btn ghost" id="fsBtn"><span id="fsLabel">⛶ 全屏</span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= BOOT ================= -->
+    <section class="view view-boot" id="view-boot" role="tabpanel" aria-label="启动演示">
+      <div class="stage-rail" id="stageRail"></div>
+      <div class="workspace">
+        <div class="monitor-col">
+          <div class="panel monitor-panel">
+            <div class="panel-head">
+              <div class="ph-title"><span class="led"></span>屏幕<span class="ph-sub">GOP 帧缓冲</span></div>
+              <div class="ph-meta">640×400 · 32 bpp · BGRX · 8×16 字模</div>
+            </div>
+            <div class="screen-wrap" id="screenWrap">
+              <canvas id="fbCanvas" width="1280" height="800" aria-label="MyOS 模拟帧缓冲屏幕"></canvas>
+              <div class="screen-fx"></div>
+
+              <div class="screen-overlay" id="ovFirmware">
+                <div class="fw-mark"><svg viewBox="0 0 7 5" shape-rendering="crispEdges" fill="#1c1305"><rect x="0" y="0" width="1" height="5"/><rect x="6" y="0" width="1" height="5"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/></svg></div>
+                <div class="ov-kicker">UEFI Firmware</div>
+                <div class="ov-title">加载 <code>\EFI\BOOT\BOOTX64.EFI</code></div>
+                <div class="ov-sub">扫描 El Torito 启动卷 · PE/COFF 应用 · 调用时已处于 64 位长模式</div>
+                <div class="fw-bar"><i></i></div>
+              </div>
+
+              <div class="screen-overlay compact" id="ovFrozen" hidden>
+                <span class="dot"></span>g_screen = 0 · 固件屏幕输出已停用，后续日志仅走串口
+              </div>
+
+              <div class="screen-overlay entry" id="ovEntry" hidden>
+                <div class="ov-kicker">kernel/entry.S</div>
+                <div class="ov-title">CPU 正在执行 <code>_start</code></div>
+                <div class="ov-sub">loader 已交出控制权；控制台尚未初始化，屏幕暂时保留引导程序的画面</div>
+                <div class="ov-regs">
+                  <span><b>cli</b>关中断</span>
+                  <span><b>RSP</b>→ stack_top</span>
+                  <span><b>RDI</b>→ boot_info</span>
+                  <span><b>call</b>kmain</span>
+                </div>
+              </div>
+
+              <div class="scroll-toast" id="scrollToast">scroll() → 整屏上移 16 行像素 · 清空底行</div>
+            </div>
+            <div class="monitor-foot">
+              <span>cx <b id="curCx">00</b> · cy <b id="curCy">00</b></span>
+              <span class="foot-mid">cols 80 × rows 25 · 每字符 8×16 像素</span>
+              <span>scroll <b id="curScroll">0</b> 次</span>
+            </div>
+          </div>
+          <div class="transport" id="transport">
+            <button class="btn primary" id="playBtn"></button>
+            <button class="btn ghost" id="prevBtn">← 上一步</button>
+            <button class="btn ghost" id="nextBtn">下一步 →</button>
+            <button class="btn ghost" id="restartBtn" title="从阶段 01 自动播放">↻ 重播</button>
+            <div class="speed-wrap"><span>节奏</span>
+              <div class="seg" id="speedSeg">
+                <button data-speed="1" class="active" title="正常速度">1×</button>
+                <button data-speed="2" title="两倍速">2×</button>
+                <button data-speed="4" title="四倍速">4×</button>
+              </div>
+            </div>
+            <div class="keys"><kbd>空格</kbd> 播放 / 暂停 <kbd>←</kbd><kbd>→</kbd> 切换阶段</div>
+          </div>
+        </div>
+
+        <aside class="side-col">
+          <div class="panel serial-panel">
+            <div class="panel-head">
+              <div class="ph-title"><span class="led mint"></span>串口 COM1</div>
+              <div class="ph-meta">115200 · 8N1 · 只读日志</div>
+            </div>
+            <div class="serial-log" id="serialLog" role="log" aria-live="polite" aria-label="串口输出"></div>
+          </div>
+          <div class="panel explain-panel" aria-live="polite">
+            <div class="ex-top"><span class="eyebrow" id="stageEyebrow"></span><span class="stage-count" id="stageCount"></span></div>
+            <h3 id="stageTitle"></h3>
+            <p id="stageDesc"></p>
+            <div class="telemetry" id="telemetry"></div>
+            <div class="src-row" id="srcRow"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= ELF ================= -->
+    <section class="view view-lab" id="view-elf" role="tabpanel" aria-label="ELF 装载" hidden>
+      <div class="lab-inner">
+        <div class="lab-head">
+          <div>
+            <div class="eyebrow">02 · boot/main.c · load_kernel_exec</div>
+            <h2>把内核放进正确的内存地址</h2>
+            <p class="lab-sub">链接脚本把内核起点定在 <code>0x100000</code>。loader 按程序头找到每个 <code>PT_LOAD</code> 段：<b>先清零，再复制</b>，文件中没有内容的部分因此得到零初值。</p>
+          </div>
+          <div class="head-pills"><span class="pill"><i></i>说明书 4.1 · 图 1</span><span class="pill soft">教学示例 · 1 个 4 KiB 段</span></div>
+        </div>
+        <div class="lab-grid elf-grid">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h4>kernel.elf · 文件视角</h4><span class="meta">ELF64 · ET_EXEC</span></div>
+              <div class="elf-checks">
+                <div class="chk"><b>✓ \x7fELF</b><span>魔数</span></div>
+                <div class="chk"><b>✓ ELFCLASS64</b><span>64 位</span></div>
+                <div class="chk"><b>✓ EM_X86_64</b><span>e_machine = 62</span></div>
+                <div class="chk"><b>✓ ET_EXEC</b><span>e_type = 2</span></div>
+              </div>
+              <div class="file-strip">
+                <div class="file-bar">
+                  <div class="seg-part hdr">ELF 头</div>
+                  <div class="seg-part gap">… 其他内容 …</div>
+                  <div class="seg-part target" id="fileTarget">本段 0x400 B</div>
+                  <div class="seg-part tail"></div>
+                </div>
+                <div class="file-cap"><span>文件偏移 p_offset = 0x1000</span><span>p_filesz = 0x400（1024 B）</span></div>
+              </div>
+              <table class="ph-table">
+                <tbody>
+                  <tr><td>p_type</td><td>PT_LOAD</td><td class="note">可加载段</td></tr>
+                  <tr><td>p_offset</td><td>0x1000</td><td class="note">在 kernel.elf 里的位置</td></tr>
+                  <tr><td>p_paddr</td><td>0x100000</td><td class="note">装入的物理地址</td></tr>
+                  <tr class="strong"><td>p_filesz</td><td>0x400</td><td class="note">文件中实际有的内容</td></tr>
+                  <tr class="strong"><td>p_memsz</td><td>0x1000</td><td class="note">装入后占用的内存</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card code-card">
+              <div class="card-head"><h4>boot/main.c · 核心两行</h4><span class="meta">每个 PT_LOAD 段执行一次</span></div>
+              <pre class="code"><span class="cm">/* 1. 整段清零：p_memsz = 0x1000 */</span>
+<span class="ln" id="codeZero">ZeroMem((void *)dst, (UINTN)ph-&gt;p_memsz);</span>
+<span class="cm">/* 2. 复制文件内容：p_filesz = 0x400 */</span>
+<span class="ln" id="codeCopy">CopyMem((void *)dst, (UINT8 *)eh + ph-&gt;p_offset,
+        (UINTN)ph-&gt;p_filesz);</span></pre>
+              <p class="fine">整个内核跨度只申请一次：<code>lo = 0x100000</code>，<code>hi = 0x101000</code>，按 4 KiB 对齐后为 1 页，避免相邻段落在同一页时第二次 <code>AllocateAddress</code> 失败。</p>
+            </div>
+          </div>
+
+          <div class="card mem-card">
+            <div class="card-head"><h4>物理内存 · 0x100000 起 1 页（4 KiB）</h4><span class="meta" id="memBadge">尚未分配</span></div>
+            <div class="mem-flag" id="memFlag">p_filesz = 0x400 · 文件内容到第一行结束，下面三行保持 0x00</div>
+            <div class="mem-wrap" id="memWrap">
+              <div class="mem-grid" id="memGrid"></div>
+              <div class="mboundary"></div>
+            </div>
+            <div class="mem-legend">
+              <span><i class="lg-dirty"></i>旧数据（0xA5 示意）</span>
+              <span><i class="lg-zero"></i>已清零（0x00）</span>
+              <span><i class="lg-file"></i>来自文件（CopyMem）</span>
+            </div>
+            <div class="mem-readout" id="elfReadout">悬停任意 64 B 块，查看它的地址与状态</div>
+            <div class="step-box">
+              <span class="eyebrow" id="elfStepEyebrow">步骤 1 / 4</span>
+              <h3 id="elfStepTitle"></h3>
+              <p id="elfStepDesc"></p>
+              <div class="step-nav">
+                <div class="step-pills" id="elfStepPills"></div>
+                <button class="btn ghost" id="elfPrev">← 上一步</button>
+                <button class="btn primary" id="elfAuto">▶ 自动演示</button>
+                <button class="btn ghost" id="elfNext">下一步 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GLYPH ================= -->
+    <section class="view view-lab" id="view-glyph" role="tabpanel" aria-label="字模画字" hidden>
+      <div class="lab-inner">
+        <div class="lab-head">
+          <div>
+            <div class="eyebrow">03 · drivers/fbcon.c · draw_char</div>
+            <h2>一个字母，怎样变成 128 个像素？</h2>
+            <p class="lab-sub">每个字符是一张 <b>8 × 16</b> 的点阵字模，共 16 字节。驱动逐行取位：<b>位为 1 写白色，位为 0 写黑色</b>。下面用的是项目里真实的 <code>font8x16.h</code> 字模数据。</p>
+          </div>
+          <div class="head-pills"><span class="pill"><i></i>8 × 16 = 128 像素</span><span class="pill soft">ASCII 32..126 · 95 个字形</span></div>
+        </div>
+        <div class="lab-grid glyph-layout">
+          <div class="card glyph-card">
+            <div class="card-head"><h4>字模 <span id="glyphTitleChar">'A'</span></h4><span class="meta" id="glyphMeta">font8x16[65 − 32] · 16 字节</span></div>
+            <div class="glyph-stage">
+              <div class="glyph-cols" id="glyphCols"></div>
+              <div class="glyph-grid" id="glyphGrid"></div>
+            </div>
+            <div class="scan-bar">
+              <div class="scan-track"><i id="scanFill"></i></div>
+              <span id="scanReadout">点击任意像素可翻转；或点「逐位绘制」看程序如何扫描字模。</span>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h4>字符与绘制</h4><span class="meta">还能手动翻转任意像素</span></div>
+              <div class="glyph-controls">
+                <label class="char-field"><span>字符</span><input id="glyphInput" maxlength="1" value="A" autocomplete="off" spellcheck="false" aria-label="要查看的字符"></label>
+                <div class="quick-chars" id="quickChars"></div>
+                <button class="btn primary" id="scanBtn"></button>
+                <button class="btn ghost" id="glyphReset" disabled>↺ 恢复字模</button>
+              </div>
+              <p class="fine">驱动先查表 <code>glyph = font8x16[c − 32]</code>，再对第 <code>row</code> 行用 <code>bits &amp; (0x80 &gt;&gt; col)</code> 逐位判断。超出 32..126 的字符画成 <code>?</code>。右侧行尾的十六进制就是这一行的 8 个位。</p>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>像素地址怎么算</h4><span class="meta">悬停左侧网格查看</span></div>
+              <div class="addr-box" id="addrBox"></div>
+              <p class="fine">每个像素占 4 字节。行跨度用 <code>fb_pitch / 4</code>（此处 <code>0xA00 ÷ 4 = 640</code> 像素），而不是想当然地当成别的数——这样带行尾填充的帧缓冲也能算对下一行。</p>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>同一条消息，两条输出路径</h4><span class="meta">kernel/console.c</span></div>
+              <div class="flow">
+                <div class="flow-row"><code class="amb">console_putc(c)</code><span class="arr">→</span><div class="fork"><code>serial_putc(c)</code><code class="mint">fbcon_putc(c)</code></div></div>
+                <div class="flow-row"><span class="arr" style="visibility:hidden">→</span><span class="arr" style="visibility:hidden">→</span><div class="fork"><span class="fine" style="margin:0">COM1 逐字节发送；<code>c == '\n'</code> 前先补 <code>'\r'</code></span><span class="fine" style="margin:0">按光标算坐标 → <code>draw_char(c, cx × 8, cy × 16)</code></span></div></div>
+                <p class="flow-note">清屏 <code>fbcon_clear()</code>：每一行把 <code>stride</code> 个元素全写成背景色，然后 <code>cx = 0; cy = 0</code>，下一个字符自然落在左上角。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SCROLL ================= -->
+    <section class="view view-lab" id="view-scroll" role="tabpanel" aria-label="滚屏实验" hidden>
+      <div class="lab-inner">
+        <div class="lab-head">
+          <div>
+            <div class="eyebrow">04 · drivers/fbcon.c · 说明书 6.2 表 2</div>
+            <h2>两行两列：把滚屏和行填充都测一遍</h2>
+            <p class="lab-sub">把驱动接到一块 <b>32 行 × 20 列</b>的数组上：只有 16 像素宽可见（2 列字符），每行末尾多留 <b>4 个填充元素</b>，行跨度 80 字节。逐像素检查，滚屏方向、触发时机和行地址都藏不住。</p>
+          </div>
+          <div class="head-pills"><span class="pill"><i></i>32 × 20 个 32 位元素</span><span class="pill soft">可见 16 px + 填充 4 px</span></div>
+        </div>
+        <div class="lab-grid scroll-layout">
+          <div class="card fb-card">
+            <div class="card-head"><h4>模拟显存 <code>fb[32][20]</code></h4><span class="meta">1 个元素 = 1 个 32 位像素</span></div>
+            <div class="fb-body">
+              <div class="fb-figure">
+                <div class="fb-grid">
+                  <div></div>
+                  <div class="fb-cols"><span>c=0 · 8px</span><span>c=1 · 8px</span><span class="pad">填充 4px</span></div>
+                  <div class="fb-rows"><span>r=0<br>py 0–15</span><span>r=1<br>py 16–31</span></div>
+                  <div class="fb-canvas-wrap" id="fbWrap">
+                    <canvas id="testCanvas" width="320" height="512" aria-label="2×2 字符模拟显存"></canvas>
+                    <div class="fb-cursor" id="fbCursor"></div>
+                    <div class="fb-toast" id="testToast">scroll() 触发 · 上移 16 行像素</div>
+                  </div>
+                </div>
+                <div class="fb-foot-label">宽 20 元素 = 16 可见 + 4 填充 = 80 字节 / 行</div>
+              </div>
+              <div class="fb-side">
+                <div class="kvs">
+                  <div class="kv"><span>光标 cx, cy</span><b class="amb" id="stCx">0, 0</b></div>
+                  <div class="kv"><span>已滚屏 scrolls</span><b id="stScroll">0</b></div>
+                  <div class="kv"><span>cols × rows</span><b>2 × 2</b></div>
+                  <div class="kv"><span>行步长 stride</span><b>20 元素</b></div>
+                </div>
+                <div class="legend-box">
+                  <div><i class="lg-vis-on"></i>前景像素（白）</div>
+                  <div><i class="lg-vis-off"></i>背景像素（黑）</div>
+                  <div><i class="lg-pad"></i>行尾填充：每行 x = 16..19</div>
+                </div>
+                <div class="cell-info" id="cellInfo">悬停显存像素，查看坐标与字节地址</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h4>送入字符</h4><span class="meta">逐个调用 fbcon_putc(c)</span></div>
+              <div class="key-row" id="charKeys"></div>
+              <div class="type-row">
+                <input id="testInput" placeholder="也可以直接键入字符，逐个送入 fbcon_putc…" autocomplete="off" spellcheck="false" aria-label="输入要送入驱动的字符">
+                <span class="meta" id="lastOp">最近操作：初始化完成</span>
+              </div>
+            </div>
+            <div class="card tests-card">
+              <div class="card-head"><h4>表 2 · 七组断言</h4>
+                <div class="test-actions">
+                  <button class="btn ghost tiny" id="runAllTests">▶ 运行全部</button>
+                  <button class="btn ghost tiny" id="resetTests">↺ 重置</button>
+                </div>
+              </div>
+              <div class="test-list" id="testList"></div>
+              <div class="test-detail" id="testDetail">点击任意一项单独运行；或直接送入字符，观察 cx、cy 与显存像素怎样变化。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TABLES ================= -->
+    <section class="view view-lab" id="view-tables" role="tabpanel" aria-label="GDT 与 IDT" hidden>
+      <div class="lab-inner">
+        <div class="lab-head">
+          <div>
+            <div class="eyebrow">05 · arch/x86_64/gdt.c · idt.c · pic.c · irq.c</div>
+            <h2>GDT 管段，IDT 找中断入口</h2>
+            <p class="lab-sub">长模式下段寄存器仍然存在，GDT 提供内核代码段与数据段的选择子；IDT 记录异常和中断发生时应该跳到哪里。两者都由内核在 <code>kmain</code> 中亲手建立。</p>
+          </div>
+          <div class="head-pills"><span class="pill"><i></i>长模式 · ring 0</span><span class="pill soft">GDT 3 项 · IDT 已装 48 项</span></div>
+        </div>
+        <div class="lab-grid tables-layout">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h4>全局描述符表 GDT</h4><span class="meta">gdt[3] · 每项 8 字节 · limit = 0x17</span></div>
+              <div class="gdt-list" id="gdtList"></div>
+              <div class="info-strip">
+                <div class="info-cell"><span>GDTR.limit</span><b>0x0017（23）</b></div>
+                <div class="info-cell"><span>GDTR.base</span><b>&amp;gdt</b></div>
+                <div class="info-cell"><span>选择子</span><b>0x08 · 0x10</b></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h4>加载之后：段寄存器</h4><span class="meta">gdt_init() 的四个动作</span></div>
+              <div class="flow-steps">
+                <span class="fs"><b>①</b>gdt_set × 3</span><span class="arr">→</span>
+                <span class="fs"><b>②</b>lgdt</span><span class="arr">→</span>
+                <span class="fs"><b>③</b>push 0x08 · lretq 重装 CS</span><span class="arr">→</span>
+                <span class="fs"><b>④</b>0x10 写入 DS/ES/FS/GS/SS</span>
+              </div>
+              <div class="reg-chips">
+                <span class="reg-chip">CS<em>0x08</em></span>
+                <span class="reg-chip">SS<em>0x10</em></span>
+                <span class="reg-chip">DS<em>0x10</em></span>
+                <span class="reg-chip">ES<em>0x10</em></span>
+                <span class="reg-chip">FS<em>0x10</em></span>
+                <span class="reg-chip">GS<em>0x10</em></span>
+                <span class="reg-chip dim">0x08 = Index 1 · TI 0（GDT）· RPL 0</span>
+                <span class="reg-chip dim">0x10 = Index 2 · TI 0（GDT）· RPL 0</span>
+              </div>
+              <p class="fine">“远返回” <code>lretq</code> 会从栈上同时弹出 RIP 和 CS，是重装 CS 的经典写法；数据段寄存器不能用 <code>mov</code> 直接写入选择子之外的即时数，所以先放到 <code>%ax</code> 再逐个搬过去。</p>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h4>中断描述符表 IDT</h4><span class="meta">idt[256] · 已安装 0..47 · IDTR.limit = 0x0FFF</span></div>
+              <div class="idt-grid" id="idtGrid"></div>
+              <div class="idt-legend">
+                <span><i style="background:#3b4d50"></i>0..31 CPU 异常</span>
+                <span><i style="background:rgba(143,227,189,.5)"></i>32..47 硬件 IRQ（PIC 重映射后）</span>
+                <span><i style="background:var(--amber)"></i>IRQ0 已注册 timer_handler</span>
+                <span style="margin-left:auto">48..255：表项为 0，未安装</span>
+              </div>
+              <div class="idt-detail" id="idtDetail"></div>
+            </div>
+            <div class="card pic-card">
+              <div class="card-head"><h4>8259A PIC 重映射</h4><span class="meta">pic_remap() → irq_register(0, timer_handler)</span></div>
+              <div class="pic-duo">
+                <div class="pic-box"><b>主片 8259A</b><span>IRQ0–7 → 向量 <em>0x20–0x27</em><br>ICW2 = 0x20 · 级联线 IRQ2</span></div>
+                <div class="pic-box"><b>从片 8259A</b><span>IRQ8–15 → 向量 <em>0x28–0x2F</em><br>ICW2 = 0x28 · 接在主片 IRQ2</span></div>
+              </div>
+              <p class="pic-note">初始化时两片都被全屏蔽（IMR = <code>0xFF</code>）。随后 <code>irq_register(0, timer_handler)</code> 调用 <code>pic_unmask(0)</code>，主片掩码变为 <b><code>0xFE</code></b>；其它 IRQ 仍未打开。每次中断处理完，<code>interrupt_dispatch</code> 再向 PIC 发 EOI。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="aboutDialog" aria-labelledby="dlgTitle">
+  <div class="dlg-head"><h3 id="dlgTitle">演示说明</h3><button id="aboutClose" aria-label="关闭">✕</button></div>
+  <div class="dlg-body">
+    <p><b>这是什么</b>　配合《MyOS · 视频答辩提词器》使用的录屏演示页：用浏览器里的交互式动画，把 Bootloader 装载内核、建立内核栈、早期屏幕输出、GDT / IDT 与滚屏的过程讲清楚。</p>
+    <p><b>哪些来自项目本身</b>　字模是 <code>drivers/font8x16.h</code> 的全部 95 个字形（8×16）；画字、折行、退格、回车、清屏、滚屏的逐像素行为按 <code>drivers/fbcon.c</code> 实现；日志文字与顺序取自 <code>boot/main.c</code>、<code>kernel/main.c</code> 与 <code>timer.c</code>；描述符字段与 PIC 参数取自 <code>arch/x86_64/</code> 下的源码。</p>
+    <p><b>哪些是示意</b>　为了让画面在镜头里清晰，屏幕采用 640×400（80×25 字符）；内核文件大小、各段地址、内存映射大小、PMM 页数、句柄地址等运行值是<b>示意值</b>，不是从虚拟机里抓取的。本页是按源码行为编写的交互式演示，<b>不是 QEMU / VMware 实机录屏</b>；真实镜像的运行结果请以 x86_64 Linux 环境 <code>make</code> 后启动的 <code>build/os.iso</code> 为准。</p>
+    <p><b>录屏操作</b>　<code>1</code>–<code>5</code> 切换页面，<code>F</code> 切换全屏。启动演示中：<code>空格</code> 自动播放 / 暂停，<code>←</code> <code>→</code> 切换阶段，进入最后阶段后 <code>→</code> 手动放出下一个 tick；点上方 01–09 可直接跳到任意阶段。滚屏实验里 Enter 送出 <code>\n</code>，空输入框按 Backspace 送出 <code>\b</code>。</p>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+/* =========================================================================
+   MyOS · 视频演示 —— 单文件交互演示
+   依据 MyOS 源码行为模拟；字模来自 drivers/font8x16.h
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const pad2 = n => String(n).padStart(2, '0');
+const ICON_PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.3v9.4L10.6 6z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.4" width="3" height="9.2" rx=".7"/><rect x="7" y="1.4" width="3" height="9.2" rx=".7"/></svg>';
+
+/* ---------- 真实字模：font8x16[95][16] ---------- */
+const FONT_HEX = '0000000000000000000000000000000000000000181818181818001818000000000000006c6c6c4400000000000000000000000012167f3e2cfefe685800000000000000083c7868381e0e7e7c0808000000000020f090f73cfe0b0b0e000000000000003c60603079dbcfe67f00000000000000181818180000000000000000000000081818103030301018180c00000000003010181818081818181030000000000000000018db7e3cff180000000000000000000018187e7e1818000000000000000000000000000010183830300000000000000000007e7e000000000000000000000000000000003838380000000000000006040c081810302060400000000000003c6e6e4e5e76666e3c00000000000000387808080808081c3e000000000000007c6e06060c1830707e000000000000007c4e061c3c06064e7c000000000000000c1c3c3c6c6c7e0c0c000000000000007c6060784e06064e7c000000000000003c70607c666666663c000000000000007e06040c0c18183030000000000000003c66667e3c6666663c000000000000003c6e46466e3e060c7c0000000000000000001818180010181800000000000000000018181800101838303000000000000000021e70f03e060000000000000000000000fe0000fe0000000000000000000000c0781e0e78e000000000000000003c6e060c181810181800000000000000003e62cfdbb393df40701e000000000018383c2c647e7ec2c3000000000000007c6e667e7e66626e7c000000000000003e726060406060723e00000000000000787c46464646467c78000000000000007e60607e7e6060607e000000000000007e60607e7e60606060000000000000003e766040ce4662763e000000000000004646467e7e46464646000000000000007e181818181818187e000000000000003c0c040404040ccc7800000000000000474e5c78786c4c46430000000000000060606060606060607e00000000000000c6eeeefefad2c2c2c200000000000000c6e6e6f6d6dececec6000000000000003c7e6646424666663c000000000000007c6e66667e70606060000000000000003c7e6646424666663c0e0400000000007c6e46467c6c464643000000000000003c6660703c0606467c00000000000000ff18181818181818180000000000000046464646464646663c00000000000000c3466666643c3c381800000000000000c3c3dbdbfe7e6e666600000000000000c3663c3c183c6666c300000000000000c3666c3c1818181818000000000000007e06060c183030607f0000000000001c1818181818181818181c000000000000406020301018080c040600000000003818181818181818181838000000000000183c66c200000000000000000000000000000000000000000000ff00000000301018000000000000000000000000000000007c6e067e666e7e0000000000000060607c7e666266767c0000000000000000001e32606060323e0000000000000006063e7e6646466e3e0000000000000000003c7e667e60723e000000000000041e187e1818181818100000000000000000003e7e6646667e3e067c380000000060607c7e66666666660000000000000008003818080808187e00000000000008080038180808080808187860000000006060666c78786c666300000000000030781818181818181c0e0000000000000000007efedadadada5a0000000000000000007c7e66666666660000000000000000003c7e6646666e3c0000000000000000007c7e666266767c6060400000000000003e7e6646666e3e0606020000000000003e3e30303030300000000000000000003c64603c06467c0000000000000010107e30101010181e00000000000000000046666666666e3e0000000000000000004266662c3c381800000000000000000083c3db5a7e6e6400000000000000000046663c183c66c60000000000000000004266663c3c18181870600000000000007e0e0c1830707e0000000000000e1818181870381818180e00000000000818181818181818181818181800000070181818180e1c1818187000000000000000000060f19f060000000000';
+const GLYPHS = [];
+for (let i = 0; i < 95; i++) {
+  const row = [];
+  for (let j = 0; j < 16; j++) row.push(parseInt(FONT_HEX.substr((i * 16 + j) * 2, 2), 16));
+  GLYPHS.push(row);
+}
+function glyphForCode(code) {
+  if (code < 32 || code > 126) code = 63; // '?'
+  return GLYPHS[code - 32];
+}
+function glyphOnes(g) { let n = 0; for (const b of g) { let x = b; while (x) { n += x & 1; x >>= 1; } } return n; }
+
+function hex(n, w = 2) { return '0x' + (n >>> 0).toString(16).toUpperCase().padStart(w, '0'); }
+/* 64 位样式十六进制（小端数值，显示为 16 位宽）；0x80000000 等均可用 */
+function hex16(n) {
+  const hi = Math.floor(n / 4294967296);
+  const lo = n >>> 0;
+  return '0x' + hi.toString(16).padStart(8, '0') + lo.toString(16).padStart(8, '0');
+}
+
+/* =========================================================================
+   视图切换 / 全屏 / 说明
+   ========================================================================= */
+let currentView = 'boot';
+function showView(name) {
+  if (name !== 'boot' && playing) {
+    playing = false;
+    clearTimeout(autoTimer); clearTimeout(tickTimer);
+  }
+  currentView = name;
+  $$('.tab').forEach(t => {
+    const on = t.dataset.view === name;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', String(on));
+  });
+  $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
+  if (name === 'boot') { requestAnimationFrame(() => renderBoot()); }
+  if (name === 'scroll') { drawTestFB(); }
+  if (name === 'glyph') { /* 静态保留 */ }
+}
+$$('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+
+const dlg = $('aboutDialog');
+$('aboutBtn').onclick = () => dlg.showModal();
+$('aboutClose').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+function toggleFs() {
+  if (document.fullscreenElement) { document.exitFullscreen(); }
+  else if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+}
+$('fsBtn').onclick = toggleFs;
+document.addEventListener('fullscreenchange', () => {
+  $('fsLabel').textContent = document.fullscreenElement ? '⤢ 退出全屏' : '⛶ 全屏';
+});
+
+/* =========================================================================
+   01 · 启动演示
+   ========================================================================= */
+const COLS = 80, ROWS = 25;
+
+class Tty {
+  constructor(cols, rows) {
+    this.cols = cols; this.rows = rows;
+    this.grid = Array.from({ length: rows }, () => new Array(cols).fill(' '));
+    this.cx = 0; this.cy = 0; this.scrolls = 0;
+  }
+  clear() {
+    for (const r of this.grid) r.fill(' ');
+    this.cx = 0; this.cy = 0;
+  }
+  /* 与 drivers/fbcon.c 的 fbcon_putc 逐分支一致 */
+  putc(ch) {
+    switch (ch) {
+      case '\n': this.cx = 0; this.cy++; break;
+      case '\r': this.cx = 0; break;
+      case '\b':
+        if (this.cx > 0) { this.cx--; this.grid[this.cy][this.cx] = ' '; }
+        else if (this.cy > 0) { this.cy--; this.cx = this.cols - 1; this.grid[this.cy][this.cx] = ' '; }
+        break;
+      default: {
+        const code = ch.codePointAt(0);
+        const c = (code < 32 || code > 126) ? '?' : ch;
+        this.grid[this.cy][this.cx] = c;
+        this.cx++;
+        if (this.cx >= this.cols) { this.cx = 0; this.cy++; }
+        break;
+      }
+    }
+    if (this.cy >= this.rows) this.scroll();
+  }
+  puts(s) { for (const ch of s) this.putc(ch); }
+  scroll() {
+    this.grid.shift();
+    this.grid.push(new Array(this.cols).fill(' '));
+    this.cy = this.rows - 1;
+    this.scrolls++;
+  }
+}
+
+const fbCanvas = $('fbCanvas');
+const fbCtx = fbCanvas.getContext('2d');
+fbCtx.imageSmoothingEnabled = false;
+const glyphCache = [];
+for (let i = 0; i < 95; i++) {
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 32;
+  const x = c.getContext('2d');
+  x.fillStyle = '#eef3e8';
+  const g = GLYPHS[i];
+  for (let r = 0; r < 16; r++) {
+    const bits = g[r];
+    for (let col = 0; col < 8; col++) if (bits & (0x80 >> col)) x.fillRect(col * 2, r * 2, 2, 2);
+  }
+  glyphCache.push(c);
+}
+
+function drawScreen() {
+  fbCtx.fillStyle = '#030605';
+  fbCtx.fillRect(0, 0, 1280, 800);
+  const tty = model.tty;
+  for (let r = 0; r < tty.rows; r++) {
+    const row = tty.grid[r];
+    for (let c = 0; c < tty.cols; c++) {
+      const ch = row[c];
+      if (ch === ' ') continue;
+      const code = ch.charCodeAt(0);
+      const idx = (code >= 32 && code <= 126) ? code - 32 : 31;
+      fbCtx.drawImage(glyphCache[idx], c * 16, r * 32);
+    }
+  }
+}
+
+/* ---------- 阶段文案 ---------- */
+const STAGES = [
+  {
+    short: '固件', tag: 'UEFI 固件', title: '固件加载 BOOTX64.EFI',
+    desc: '固件扫描 El Torito 启动卷，把 \\EFI\\BOOT\\BOOTX64.EFI 作为 PE/COFF 应用加载并调用。此时 CPU 已处于 x86_64 长模式、分页开启；引导程序随后按 SysV 约定把 boot_info 交给内核。',
+    tel: [['启动文件', '\\EFI\\BOOT\\BOOTX64.EFI'], ['应用格式', 'PE/COFF'], ['CPU 模式', 'x86_64 长模式'], ['分页', '固件页表 · 开启']],
+    src: ['docs/DESIGN.md §2–3']
+  },
+  {
+    short: '引导程序', tag: 'BOOTX64.EFI · 引导程序', title: '打开启动卷，读入 kernel.elf',
+    desc: '引导程序先在固件控制台打印两行问候，初始化 COM1；再经 LoadedImage → SimpleFileSystem 打开启动卷，把 \\kernel.elf 读进 16 MiB 缓冲池。从 trace("start") 起，每条日志同时发往串口和屏幕。',
+    tel: [['kernel.elf size', '0x000000000001e400'], ['缓冲上限', '16 MiB'], ['串口', 'COM1 · 115200 8N1'], ['屏幕输出来源', '固件 Print']],
+    src: ['boot/main.c · efi_main']
+  },
+  {
+    short: '装载内核', tag: 'BOOTX64.EFI · ELF 装载', title: '校验 ELF64，先清零再复制',
+    desc: '先检查 ELF 魔数、64 位、x86_64 和 ET_EXEC；再遍历 PT_LOAD 求出地址跨度，一次性申请覆盖整个区间的连续页。每个段先 ZeroMem(p_memsz) 清零，再 CopyMem(p_filesz) 复制文件内容，未初始化变量因此得到零初值。',
+    tel: [['ELF 校验', 'ELF64 · x86_64 · ET_EXEC'], ['e_entry', '0x0000000000100000'], ['image base', '0x0000000000100000'], ['image size', '0x000000000006e000']],
+    src: ['boot/main.c · load_kernel_exec', 'kernel/linker.ld']
+  },
+  {
+    short: 'boot_info', tag: 'BOOTX64.EFI · 启动参数', title: '查询 GOP，填写 boot_info',
+    desc: 'boot_info 是 loader 与内核唯一的共享契约：magic、固件内存映射、GOP 帧缓冲（首地址、宽高、pitch、bpp、像素格式）以及内核映像范围都写在这里。它位于 EfiLoaderData 内存池，内核不会覆盖；内存映射在退出启动服务前复制出来。',
+    tel: [['magic', 'BOOT_INFO_MAGIC'], ['fb_addr', '0x0000000080000000'], ['fb 模式', '640×400 · 32 bpp'], ['fb_pitch', '0x0000000000000a00']],
+    src: ['include/boot_info.h', 'boot/main.c']
+  },
+  {
+    short: '退出服务', tag: 'BOOTX64.EFI · 控制权交接', title: '退出启动服务，把参数交给内核',
+    desc: 'ExitBootServices 成功后固件服务全部失效，loader 关闭屏幕输出，只在串口记下两行。随后把 boot_info 指针放进 RDI，调用 0x100000 处的内核入口——按 SysV 约定，RDI 就是 kmain 的第一个参数。',
+    tel: [['入口', '0x0000000000100000'], ['RDI', 'boot_info *'], ['屏幕输出', '已停用 · g_screen=0'], ['串口', '继续输出']],
+    src: ['boot/main.c · 第 7–8 步', 'kernel/entry.S']
+  },
+  {
+    short: '入口栈', tag: 'kernel/entry.S · 汇编入口', title: '_start：先建自己的 256 KiB 栈',
+    desc: '入口第一条指令 cli 关中断，接着把 RSP 指向 .bss 中预留的 stack_top（0x40000 字节，16 字节对齐）。RDI 原样保留，call kmain 把 8 字节返回地址压入新栈，C 内核就有了稳定的执行环境；返回地址之后是死循环，kmain 不应返回。',
+    tel: [['RSP', 'stack_top · 16 字节对齐'], ['栈大小', '0x40000 = 256 KiB'], ['RDI', 'boot_info * 保留'], ['IF', '0 · cli']],
+    src: ['kernel/entry.S']
+  },
+  {
+    short: '描述符表', tag: 'kernel/main.c · C 内核', title: '控制台、GDT、IDT、PIC 与定时器',
+    desc: 'console_init 初始化 COM1 与 fbcon：清屏后，同一字符同时写串口和 8×16 帧缓冲，loader 画面被换成内核日志。随后 gdt_init 装 3 项 GDT 并重载 CS=0x08、数据段=0x10；idt_init 填 48 个 0x8E 中断门；PIC 重映射到 0x20/0x28 后全屏蔽；PIT 设为 100 Hz 并打开 IRQ0。',
+    tel: [['CS', '0x08'], ['SS / DS', '0x10'], ['GDTR.limit', '0x0017（23）'], ['IDTR.limit', '0x0FFF（4095）']],
+    src: ['kernel/main.c · kmain', 'arch/x86_64/gdt.c · idt.c · pic.c · timer.c']
+  },
+  {
+    short: '内存管理', tag: 'kernel/main.c · 内存管理', title: '校验 boot_info，启动 PMM 与 VMM',
+    desc: 'magic 校验通过后打印内存映射与映像范围。PMM 用位图管理 4 KiB 物理页：全部先标占用，只把 EfiConventionalMemory（type 7）释放为空闲，并保留低 1 MiB。VMM 建 4 级页表，用 2 MiB 大页恒等映射 0..4 GiB，帧缓冲区间加 PCD|PWT（UC），最后写 CR3 切换。',
+    tel: [['magic', '校验通过'], ['PMM 空闲 / 总页', '0x1f2a6 / 0x20000'], ['映射', '0..4 GiB · 2 MiB 大页'], ['CR3', '0x0000000000200000']],
+    src: ['mm/pmm.c', 'mm/vmm.c']
+  },
+  {
+    short: '中断滚屏', tag: 'Timer IRQ0 → 串口 + 屏幕', title: '开中断：ticks 每秒一行，写满就滚屏',
+    desc: 'sti 之后，PIT 每 10 ms 触发一次 IRQ0：timer_handler 把 ticks 加一并发 EOI，每满 100 次（约 1 秒）输出一行十六进制计数。屏幕共 25 行，写满后 scroll() 把像素整体上移 16 行并清空底行——旧计数向上移动，新计数始终出现在底部。',
+    tel: null,
+    src: ['kernel/main.c · sti + hlt', 'arch/x86_64/timer.c', 'drivers/fbcon.c · scroll']
+  }
+];
+
+/* ---------- 模型与日志 ---------- */
+let model = { tty: new Tty(COLS, ROWS), serialRaw: '', tickCount: 0, simMs: 0 };
+const BASE_MS = ((10 * 60 + 24) * 60 + 31) * 1000 + 104; // 10:24:31.104 起始
+function stamp() {
+  const t = BASE_MS + model.simMs;
+  const ms = t % 1000, s = Math.floor(t / 1000);
+  return `${pad2(Math.floor(s / 3600) % 24)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}.${String(ms).padStart(3, '0')}`;
+}
+function screenOnly(str) { model.tty.puts(str + '\r\n'); }
+function trace(msg) {
+  model.simMs += 19;
+  const line = `[boot ${stamp()}] ${msg}`;
+  model.serialRaw += line + '\n';
+  model.tty.puts(line + '\r\n');
+}
+function traceHex(label, val) {
+  model.simMs += 23;
+  const line = `[boot ${stamp()}] ${label} = ${hex16(val)}`;
+  model.serialRaw += line + '\n';
+  model.tty.puts(line + '\r\n');
+}
+function kline(str) {
+  model.serialRaw += str.replace(/\n/g, '\r\n');
+  model.tty.puts(str);
+}
+function khexLine(label, val) { kline(label + hex16(val) + '\n'); }
+
+/* ---------- 各阶段动作 ---------- */
+const BUILDERS = [
+  { hold: 1300, actions: [] },
+  {
+    hold: 1500, actions: [
+      () => screenOnly('[BigSmallBird] HELLO UEFI'),
+      () => screenOnly('[boot] loader up'),
+      () => trace('start'),
+      () => trace('loaded image ok'),
+      () => trace('boot volume opened'),
+      () => trace('kernel.elf opened'),
+      () => traceHex('kernel.elf size', 0x1e400)
+    ]
+  },
+  {
+    hold: 1700, actions: [
+      () => traceHex('entry', 0x100000),
+      () => traceHex('segment at', 0x100000),
+      () => traceHex('segment at', 0x104000),
+      () => traceHex('segment at', 0x106000),
+      () => traceHex('segment at', 0x107000),
+      () => traceHex('image base', 0x100000),
+      () => traceHex('image size', 0x6e000)
+    ]
+  },
+  {
+    hold: 1700, actions: [
+      () => traceHex('framebuffer', 0x80000000),
+      () => traceHex('fb width', 0x280),
+      () => traceHex('fb height', 0x190),
+      () => traceHex('mmap size', 0xa80)
+    ]
+  },
+  {
+    hold: 1600, actions: [
+      () => trace('exiting boot services'),
+      () => { model.serialRaw += '\n[boot] boot services exited\n'; },
+      () => { model.serialRaw += '[boot] jumping to kernel\n'; }
+    ]
+  },
+  { hold: 1500, actions: [] },
+  {
+    hold: 1900, actions: [
+      () => { model.tty.clear(); }, // console_init → fbcon_init：清屏
+      () => kline('\n[os] hello from kernel\n'),
+      () => kline('[os] GDT loaded\n'),
+      () => kline('[os] IDT loaded\n'),
+      () => kline('[os] PIC remapped\n'),
+      () => kline('[os] timer started, 100 Hz\n')
+    ]
+  },
+  {
+    hold: 2000, actions: [
+      () => kline('[BigSmallBird] Hello AOS[os] boot_info ok\n'),
+      () => khexLine('[os] mmap addr = ', 0x1e0000),
+      () => khexLine('[os] mmap size = ', 0xa80),
+      () => khexLine('[os] image base = ', 0x100000),
+      () => khexLine('[os] image size = ', 0x6e000),
+      () => khexLine('[os] PMM total pages = ', 0x20000),
+      () => khexLine('[os] PMM free pages = ', 0x1f2a6),
+      () => khexLine('[os] PMM alloc = ', 0x200000),
+      () => khexLine('[os] PMM free after = ', 0x1f2a6),
+      () => kline('[os] VMM enabled\n'),
+      () => khexLine('[os] post-VMM alloc = ', 0x206000)
+    ]
+  },
+  {
+    hold: 0, actions: [
+      () => kline('[os] enabling interrupts\n'),
+      () => emitTick(false)
+    ]
+  }
+];
+
+/* ---------- 状态机 ---------- */
+let stage = 0, playing = false, speed = 1, settled = false, seq = 0;
+let autoTimer = null, tickTimer = null, lineTimers = [], lastSeenScrolls = 0, toastTimer = null, autoScrollNotified = false;
+
+function resetModel() {
+  model = { tty: new Tty(COLS, ROWS), serialRaw: '', tickCount: 0, simMs: 0 };
+  serialLog.innerHTML = '';
+  serialRendered = [];
+}
+function clearTimers() {
+  clearTimeout(autoTimer); autoTimer = null;
+  clearTimeout(tickTimer); tickTimer = null;
+  for (const t of lineTimers) clearTimeout(t);
+  lineTimers = [];
+}
+function showScrollToast() {
+  const el = $('scrollToast');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function hideScrollToast() { $('scrollToast').classList.remove('show'); }
+
+function gotoStage(target, opts = {}) {
+  target = Math.max(0, Math.min(8, target));
+  const animate = opts.animate !== false;
+  seq++;
+  clearTimers();
+  stage = target; settled = false;
+  autoScrollNotified = false;
+  resetModel();
+  for (let k = 0; k < target; k++) for (const a of BUILDERS[k].actions) a(true);
+  hideScrollToast();
+  renderBoot();
+  const actions = BUILDERS[target].actions;
+  if (!animate || actions.length === 0) {
+    for (const a of actions) a(true);
+    finishStage();
+    return;
+  }
+  const token = seq;
+  const delay = Math.max(70, 200 / speed);
+  actions.forEach((a, i) => {
+    const t = setTimeout(() => {
+      if (token !== seq) return;
+      a(true); // 动画中的动作一律不弹 toast
+      renderBoot();
+      if (i === actions.length - 1) finishStage();
+    }, (i + 1) * delay);
+    lineTimers.push(t);
+  });
+}
+function finishStage() {
+  settled = true;
+  lastSeenScrolls = model.tty.scrolls;
+  renderBoot();
+  afterSettled();
+}
+function afterSettled() {
+  clearTimeout(autoTimer); autoTimer = null;
+  clearTimeout(tickTimer); tickTimer = null;
+  if (!playing || !settled) return;
+  const token = seq;
+  if (stage < 8) {
+    autoTimer = setTimeout(() => {
+      if (token !== seq || !playing || !settled || stage >= 8) return;
+      gotoStage(stage + 1, { animate: true });
+    }, Math.max(450, BUILDERS[stage].hold / speed));
+  } else {
+    scheduleNextTick();
+  }
+}
+function scheduleNextTick() {
+  clearTimeout(tickTimer); tickTimer = null;
+  if (!(playing && settled && stage === 8)) return;
+  const token = seq;
+  tickTimer = setTimeout(() => {
+    if (token !== seq || !(playing && settled && stage === 8)) return;
+    emitTick(true);
+    scheduleNextTick();
+  }, 1000 / speed);
+}
+function emitTick(flash, manual = false) {
+  model.tickCount += 100;
+  kline('[os] ticks = ' + hex16(model.tickCount) + '\n');
+  if (flash && model.tty.scrolls > lastSeenScrolls && (manual || !autoScrollNotified)) {
+    showScrollToast();
+    autoScrollNotified = true;
+  }
+  lastSeenScrolls = model.tty.scrolls;
+  renderBoot();
+}
+function setPlaying(v) {
+  playing = v;
+  if (!playing) { clearTimeout(autoTimer); clearTimeout(tickTimer); }
+  renderBoot();
+  if (playing && settled) afterSettled();
+}
+function togglePlay() { setPlaying(!playing); }
+function prevStep() {
+  if (stage === 0) return;
+  playing = false;
+  gotoStage(stage - 1, { animate: true });
+}
+function nextStep() {
+  if (stage < 8) {
+    playing = false;
+    gotoStage(stage + 1, { animate: true });
+    return;
+  }
+  if (!settled) return;
+  if (playing) {
+    clearTimeout(tickTimer);
+    emitTick(true, true);
+    scheduleNextTick();
+  } else {
+    emitTick(true, true);
+  }
+}
+function restartShow() {
+  playing = true;
+  gotoStage(0, { animate: true });
+}
+
+/* ---------- 串口渲染 ---------- */
+const serialLog = $('serialLog');
+let serialRendered = [];
+function getSerialLines() {
+  const clean = model.serialRaw.replace(/\r/g, '');
+  const arr = clean.split('\n');
+  if (arr.length && arr[arr.length - 1] === '') arr.pop();
+  return arr;
+}
+function lineClass(l) {
+  if (l === '') return 'l-blank';
+  if (l.includes('ERROR')) return 'l-err';
+  if (l.startsWith('[boot]')) return 'l-hand';
+  if (l.startsWith('[boot ')) return 'l-boot';
+  if (l.startsWith('[os]')) return (l.includes('ticks') || l.includes('enabling interrupts')) ? 'l-os tick' : 'l-os';
+  return 'l-plain';
+}
+function renderSerial() {
+  const lines = getSerialLines();
+  const same = serialRendered.length <= lines.length && serialRendered.every((l, i) => l === lines[i]);
+  if (!same) { serialLog.innerHTML = ''; serialRendered = []; }
+  let added = false;
+  for (let i = serialRendered.length; i < lines.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'sline ' + lineClass(lines[i]) + (i === lines.length - 1 ? ' new' : '');
+    if (lines[i] !== '') d.textContent = lines[i];
+    serialLog.appendChild(d);
+    added = true;
+  }
+  serialRendered = lines;
+  if (added) serialLog.scrollTop = serialLog.scrollHeight;
+}
+
+/* ---------- 启动视图渲染 ---------- */
+const stageRail = $('stageRail');
+STAGES.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'rail-item';
+  b.type = 'button';
+  b.title = s.title;
+  b.innerHTML = `<span class="num">${pad2(i + 1)}</span><span class="nm">${s.short}</span>`;
+  b.addEventListener('click', () => { playing = false; gotoStage(i, { animate: true }); });
+  stageRail.appendChild(b);
+});
+
+const telEl = $('telemetry'), srcEl = $('srcRow');
+function renderBoot() {
+  // 阶段条与讲解
+  Array.from(stageRail.children).forEach((b, i) => {
+    b.classList.toggle('active', i === stage);
+    b.classList.toggle('done', i < stage);
+    if (i === stage) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  const S = STAGES[stage];
+  $('stageEyebrow').textContent = S.tag;
+  $('stageCount').textContent = `阶段 ${pad2(stage + 1)} / 09`;
+  $('stageTitle').textContent = S.title;
+  $('stageDesc').textContent = S.desc;
+  let tel = S.tel;
+  if (stage === 8) {
+    tel = [
+      ['PIT', '100 Hz · 分频 11931'],
+      ['IRQ0 向量', '0x20（32）'],
+      ['ticks', model.tickCount ? hex16(model.tickCount) : '—'],
+      ['scroll', model.tty.scrolls + ' 次']
+    ];
+  }
+  telEl.innerHTML = tel.map(([k, v], i) => `<div class="tel"><span>${k}</span><b class="${i === 0 ? 'amb' : ''}">${v}</b></div>`).join('');
+  srcEl.innerHTML = '<span>源码</span>' + S.src.map(s => `<code>${s}</code>`).join('');
+
+  // 覆盖层与状态
+  $('ovFirmware').hidden = stage !== 0;
+  $('ovEntry').hidden = stage !== 5;
+  $('ovFrozen').hidden = stage !== 4;
+  $('curCx').textContent = pad2(model.tty.cx);
+  $('curCy').textContent = pad2(model.tty.cy);
+  $('curScroll').textContent = String(model.tty.scrolls);
+
+  // 按钮
+  $('playBtn').innerHTML = playing ? (ICON_PAUSE + '暂停') : (ICON_PLAY + (stage === 8 && model.tickCount > 0 ? '继续输出' : '自动播放'));
+  $('prevBtn').disabled = stage === 0;
+  const nb = $('nextBtn');
+  nb.textContent = stage === 8 ? '下一 tick →' : '下一步 →';
+  nb.disabled = stage === 8 && !settled;
+
+  // 串口与屏幕
+  renderSerial();
+  drawScreen();
+}
+
+$('playBtn').addEventListener('click', togglePlay);
+$('prevBtn').addEventListener('click', prevStep);
+$('nextBtn').addEventListener('click', nextStep);
+$('restartBtn').addEventListener('click', restartShow);
+$$('#speedSeg button').forEach(b => b.addEventListener('click', () => {
+  speed = Number(b.dataset.speed);
+  $$('#speedSeg button').forEach(x => x.classList.toggle('active', x === b));
+  if (playing && settled) afterSettled();
+}));
+
+/* =========================================================================
+   02 · ELF 装载
+   ========================================================================= */
+let elfStep = 0, elfAutoRunning = false, elfAutoTimer = null;
+const ELF_BASE = 0x100000, ELF_BLOCK = 0x40, ELF_FILE_BLOCKS = 16;
+const ELF_STEPS = [
+  {
+    pill: '① 读段表', eyebrow: '步骤 1 / 4 · 读取程序头',
+    title: '文件里 0x400 字节，内存里要占 0x1000',
+    desc: 'ELF 头校验通过（ELF64 · x86_64 · ET_EXEC）。程序头说明这个 PT_LOAD 段从文件偏移 p_offset = 0x1000 取内容：文件只提供 0x400 字节，但装入内存后必须占满 0x1000 字节。右侧这一页此时还是旧数据（用 0xA5 示意）。',
+    badge: '尚未分配 · 旧数据（0xA5 示意）'
+  },
+  {
+    pill: '② 分配 1 页', eyebrow: '步骤 2 / 4 · 计算跨度并申请',
+    title: '按 4 KiB 对齐，一次性申请整段',
+    desc: 'loader 先求所有 PT_LOAD 的 [lo, hi)：lo = 0x100000，hi = 0x101000，按 4 KiB 对齐后正好 1 页（0x1000 字节），用一次 AllocateAddress 申请。注意：此时内存里仍是旧的脏数据，不能直接使用。',
+    badge: '已分配 1 页 · 仍是旧数据'
+  },
+  {
+    pill: '③ ZeroMem', eyebrow: '步骤 3 / 4 · ZeroMem(p_memsz)',
+    title: '先清零整段 0x1000 字节',
+    desc: 'ZeroMem(dst, 0x1000) 把整页写成 0x00。还没有被文件覆盖的部分因此得到确定的零初值——C 语言里未显式初始化的静态变量和 .bss 就靠这一步。',
+    badge: '已清零 · 64 块全部为 0x00'
+  },
+  {
+    pill: '④ CopyMem', eyebrow: '步骤 4 / 4 · CopyMem(p_filesz)',
+    title: '再复制 0x400 字节，其余保持为 0',
+    desc: 'CopyMem(dst, 文件 + p_offset, 0x400) 只覆盖前 1024 字节（第一行，共 16 块）。后 0xC00 字节（3072 字节）保持全 0——这正是“先清零、再复制”的意义。',
+    badge: '已装入 0x400 B · 后 0xC00 B 为 0'
+  }
+];
+const memGrid = $('memGrid');
+const memCells = [];
+for (let i = 0; i < 64; i++) {
+  const d = document.createElement('div');
+  d.className = 'mcell dirty';
+  d.textContent = 'A5';
+  d.addEventListener('mouseenter', () => elfHover(i));
+  memGrid.appendChild(d);
+  memCells.push(d);
+}
+const elfPills = $('elfStepPills');
+ELF_STEPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'step-pill';
+  b.type = 'button';
+  b.innerHTML = s.pill.replace(/^([①②③④])/, '<i>$1</i>');
+  b.addEventListener('click', () => setElfStep(i));
+  elfPills.appendChild(b);
+});
+function elfHover(i) {
+  const a = ELF_BASE + i * ELF_BLOCK, b = a + ELF_BLOCK - 1;
+  let state;
+  if (elfStep <= 1) state = '旧数据（0xA5 示意）';
+  else if (elfStep === 2) state = '已清零（ZeroMem）';
+  else state = i < ELF_FILE_BLOCKS ? '来自文件（CopyMem 写入的真实内容示意）' : '已清零（ZeroMem）— 在 p_filesz 之后，保持 0x00';
+  $('elfReadout').textContent = `${hex(a, 6)} – ${hex(b, 6)} · 64 B · ${state}`;
+}
+function renderElf() {
+  const s = elfStep, step = ELF_STEPS[s];
+  memCells.forEach((c, i) => {
+    let state, text;
+    if (s <= 1) { state = 'dirty'; text = 'A5'; }
+    else if (s === 2) { state = 'zero'; text = '00'; }
+    else if (i < ELF_FILE_BLOCKS) { state = 'file'; text = '64B'; }
+    else { state = 'zero'; text = '00'; }
+    c.className = 'mcell ' + state;
+    c.textContent = text;
+    c.title = `${hex(ELF_BASE + i * ELF_BLOCK, 6)} · ${text}`;
+  });
+  $('memWrap').classList.toggle('show-bound', s >= 3);
+  $('memFlag').classList.toggle('show', s >= 3);
+  $('memBadge').textContent = step.badge;
+  $('elfStepEyebrow').textContent = step.eyebrow;
+  $('elfStepTitle').textContent = step.title;
+  $('elfStepDesc').textContent = step.desc;
+  Array.from(elfPills.children).forEach((b, i) => {
+    b.classList.toggle('active', i === s);
+    b.classList.toggle('done', i < s);
+  });
+  $('elfPrev').disabled = s === 0;
+  $('elfNext').disabled = s === 3;
+  $('codeZero').classList.toggle('hl', s === 2);
+  $('codeCopy').classList.toggle('hl', s === 3);
+  const auto = $('elfAuto');
+  auto.innerHTML = elfAutoRunning ? '■ 停止演示' : (s === 3 ? '↻ 重新演示' : '▶ 自动演示');
+  if (s === 3) {
+    const t = $('fileTarget');
+    t.classList.remove('pulse'); void t.offsetWidth; t.classList.add('pulse');
+  }
+  if ($('elfReadout').textContent.startsWith('悬停') === false) {
+    // 保持当前悬停块的状态描述不过期：重新按位置更新
+    const hovered = memCells.findIndex(c => c.matches(':hover'));
+    if (hovered >= 0) elfHover(hovered);
+  }
+}
+function stopElfAuto() {
+  elfAutoRunning = false;
+  clearTimeout(elfAutoTimer); elfAutoTimer = null;
+  renderElf();
+}
+function setElfStep(s, fromAuto = false) {
+  if (!fromAuto && elfAutoRunning) { elfAutoRunning = false; clearTimeout(elfAutoTimer); }
+  elfStep = Math.max(0, Math.min(3, s));
+  renderElf();
+}
+function toggleElfAuto() {
+  if (elfAutoRunning) { stopElfAuto(); return; }
+  if (elfStep === 3) { elfStep = 0; }
+  elfAutoRunning = true;
+  renderElf();
+  const tick = () => {
+    if (!elfAutoRunning) return;
+    if (elfStep >= 3) { stopElfAuto(); return; }
+    elfStep++;
+    renderElf();
+    if (elfStep >= 3) { stopElfAuto(); return; }
+    elfAutoTimer = setTimeout(tick, 1300);
+  };
+  elfAutoTimer = setTimeout(tick, 850);
+}
+$('elfPrev').addEventListener('click', () => setElfStep(elfStep - 1));
+$('elfNext').addEventListener('click', () => setElfStep(elfStep + 1));
+$('elfAuto').addEventListener('click', toggleElfAuto);
+
+/* =========================================================================
+   03 · 字模画字
+   ========================================================================= */
+const glyphGrid = $('glyphGrid');
+const gbitEls = [], ghexEls = [];
+let glyphCode = 65;        // 显示用的可打印 ASCII 码
+let glyphOrig = GLYPHS[glyphCode - 32].slice();
+let glyphBits = GLYPHS[glyphCode - 32].slice();
+let glyphModified = false;
+let scanRunning = false, scanIndex = null, scanTimer = null;
+let hoverCol = 3, hoverRow = 4;
+
+$('glyphCols').innerHTML = '<span></span>' + Array.from({ length: 8 }, (_, c) => {
+  const bit = 0x80 >> c;
+  return `<span class="gh"><b>bit${7 - c}</b>0x${bit.toString(16).toUpperCase().padStart(2, '0')}</span>`;
+}).join('') + '<span></span>';
+
+for (let r = 0; r < 16; r++) {
+  const lab = document.createElement('span');
+  lab.className = 'grow-label'; lab.textContent = pad2(r);
+  glyphGrid.appendChild(lab);
+  gbitEls.push([]);
+  for (let c = 0; c < 8; c++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gbit';
+    b.setAttribute('aria-label', `第 ${r} 行第 ${c} 列像素`);
+    b.addEventListener('mouseenter', () => { hoverCol = c; hoverRow = r; renderGlyph(); });
+    b.addEventListener('focus', () => { hoverCol = c; hoverRow = r; renderGlyph(); });
+    b.addEventListener('click', () => toggleBit(r, c));
+    glyphGrid.appendChild(b);
+    gbitEls[r].push(b);
+  }
+  const hx = document.createElement('span');
+  hx.className = 'ghex';
+  glyphGrid.appendChild(hx);
+  ghexEls.push(hx);
+}
+
+const QUICK_CHARS = ['A', 'B', 'C', 'g', '0', '@', '?'];
+const quickWrap = $('quickChars');
+QUICK_CHARS.forEach(ch => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = ch; b.dataset.ch = ch;
+  b.addEventListener('click', () => setGlyphChar(ch.charCodeAt(0)));
+  quickWrap.appendChild(b);
+});
+function updateQuick() {
+  $$('#quickChars button').forEach(b => b.classList.toggle('active', b.dataset.ch === String.fromCharCode(glyphCode) && !glyphModified));
+}
+
+function stopScan(silent = false) {
+  scanRunning = false;
+  clearInterval(scanTimer); scanTimer = null;
+  scanIndex = null;
+  $('scanBtn').innerHTML = ICON_PLAY + '逐位绘制';
+  if (!silent) renderGlyph();
+}
+function bitsModified() { return glyphBits.some((b, i) => b !== glyphOrig[i]); }
+
+function renderGlyph() {
+  const scanning = scanIndex !== null;
+  for (let r = 0; r < 16; r++) {
+    const byte = glyphBits[r];
+    for (let c = 0; c < 8; c++) {
+      const idx = r * 8 + c;
+      const bit = (byte & (0x80 >> c)) ? 1 : 0;
+      let cls = 'gbit ';
+      if (scanning && idx > scanIndex) cls += 'pending';
+      else {
+        cls += bit ? 'on' : 'off';
+        if (!scanning && r === hoverRow && c === hoverCol) cls += ' hover';
+      }
+      if (scanning && idx === scanIndex) cls += ' scanning';
+      gbitEls[r][c].className = cls;
+    }
+    const h = ghexEls[r];
+    h.textContent = '0x' + byte.toString(16).toUpperCase().padStart(2, '0');
+    h.className = 'ghex' + (scanning ? (Math.floor(scanIndex / 8) === r ? ' scan' : '') : (byte !== glyphOrig[r] ? ' changed' : ''));
+  }
+  const ch = String.fromCharCode(glyphCode);
+  $('glyphTitleChar').textContent = glyphCode === 39 ? "'\\''" : `'${ch}'`;
+  $('glyphMeta').textContent = `font8x16[${glyphCode} − 32 = ${glyphCode - 32}] · 16 字节`;
+  $('glyphReset').disabled = !glyphModified || scanning;
+  updateQuick();
+  renderAddr();
+}
+
+function renderAddr() {
+  const px = 3 * 8, py = 2 * 16;
+  const x = px + hoverCol, y = py + hoverRow;
+  const B = 0x80000000, P = 0xA00;
+  const rowOff = y * P, pxOff = 4 * x;
+  const addr = (B + rowOff + pxOff) >>> 0;
+  $('addrBox').innerHTML =
+    `<span class="dim">// 假设字模画在终端第 c=3 列、第 r=2 行</span><br>` +
+    `x = c×8 + col = 3×8 + ${hoverCol} = <span class="amb">${x}</span>` +
+    `<span class="dim">　y = r×16 + row = 2×16 + ${hoverRow} = </span><span class="amb">${y}</span><br>` +
+    `addr = <span class="mint">B</span> + y × <span class="mint">P</span> + 4 × x<br>` +
+    `　　 = 0x80000000 + ${y} × 0xA00 + 4 × ${x}<br>` +
+    `　　 = 0x80000000 + 0x${rowOff.toString(16).toUpperCase()} + 0x${pxOff.toString(16).toUpperCase()}<br>` +
+    `<span class="res">addr = <span class="amb">0x${addr.toString(16).toUpperCase().padStart(8, '0')}</span></span>`;
+}
+
+function setGlyphChar(code) {
+  stopScan(true);
+  if (!(code >= 32 && code <= 126)) code = 63;
+  glyphCode = code;
+  glyphOrig = GLYPHS[code - 32].slice();
+  glyphBits = glyphOrig.slice();
+  glyphModified = false;
+  $('glyphInput').value = String.fromCharCode(code);
+  $('scanFill').style.width = '0%';
+  $('glyphReset').disabled = true;
+  const hint = '点击任意像素可翻转；或点「逐位绘制」看程序如何扫描字模。';
+  $('scanReadout').textContent = hint;
+  renderGlyph();
+}
+function toggleBit(r, c) {
+  stopScan(true);
+  glyphBits[r] ^= (0x80 >> c);
+  glyphModified = bitsModified();
+  $('scanFill').style.width = '0%';
+  const bit = (glyphBits[r] & (0x80 >> c)) ? 1 : 0;
+  $('scanReadout').innerHTML = `手动翻转 第 ${pad2(r)} 行 · 第 ${c} 列 → 字模位 = <b>${bit}</b>` + (glyphModified ? '　（已修改，可点「恢复字模」还原）' : '');
+  renderGlyph();
+}
+function showScanInfo(idx) {
+  const r = Math.floor(idx / 8), c = idx % 8;
+  const bit = (glyphBits[r] & (0x80 >> c)) ? 1 : 0;
+  const mask = 0x80 >> c;
+  $('scanFill').style.width = ((idx + 1) / 128 * 100).toFixed(1) + '%';
+  $('scanReadout').innerHTML = `第 ${pad2(r)} 行 · 第 ${c} 列 · 掩码 <b>0x${mask.toString(16).toUpperCase().padStart(2, '0')}</b> · 字模位 = <b>${bit}</b> → ${bit ? '写白色前景' : '写黑色背景'}`;
+}
+function finishScan() {
+  scanRunning = false;
+  clearInterval(scanTimer); scanTimer = null;
+  $('scanBtn').innerHTML = ICON_PLAY + '逐位绘制';
+  $('scanFill').style.width = '100%';
+  scanIndex = null;
+  renderGlyph();
+  const on = glyphOnes(glyphBits);
+  $('scanReadout').innerHTML = `<b>绘制完成</b> · ${on} 个前景像素 + ${128 - on} 个背景像素 = 128 个像素`;
+}
+function startScan() {
+  stopScan(true);
+  scanRunning = true;
+  scanIndex = 0;
+  $('scanBtn').innerHTML = '■ 停止';
+  renderGlyph(); showScanInfo(0);
+  scanTimer = setInterval(() => {
+    if (!scanRunning) return;
+    scanIndex++;
+    if (scanIndex >= 128) { finishScan(); return; }
+    renderGlyph(); showScanInfo(scanIndex);
+  }, 55);
+}
+$('scanBtn').addEventListener('click', () => {
+  if (scanRunning) {
+    stopScan(true);
+    $('scanFill').style.width = '0%';
+    $('scanReadout').textContent = '已停止。点「逐位绘制」重新开始。';
+    renderGlyph();
+  } else startScan();
+});
+$('glyphReset').addEventListener('click', () => {
+  stopScan(true);
+  glyphBits = glyphOrig.slice();
+  glyphModified = false;
+  $('scanFill').style.width = '0%';
+  $('scanReadout').textContent = '已恢复为 font8x16 中的原始字模。';
+  renderGlyph();
+});
+$('glyphInput').addEventListener('input', e => {
+  const v = e.target.value;
+  if (!v) return;
+  const code = v.codePointAt(0);
+  setGlyphChar((code >= 32 && code <= 126) ? code : 63);
+});
+
+/* =========================================================================
+   04 · 滚屏实验（说明书 6.2 表 2）
+   ========================================================================= */
+const T_PXW = 20, T_PXH = 32, T_COLS = 2, T_ROWS = 2, T_STRIDE = 20;
+const T_BYTES_PER_ROW = T_STRIDE * 4; // 80
+const FG = 0x00ffffff, BG = 0x00000000;
+let tfb = new Uint32Array(T_PXW * T_PXH);
+let scx = 0, scy = 0, sscrolls = 0;
+const testCanvas = $('testCanvas');
+const tctx = testCanvas.getContext('2d');
+tctx.imageSmoothingEnabled = false;
+let testToastTimer = null;
+
+function drawTestFB() {
+  const S = 16;
+  tctx.fillStyle = '#050a09';
+  tctx.fillRect(0, 0, T_PXW * S, T_PXH * S);
+  for (let y = 0; y < T_PXH; y++) {
+    for (let x = 0; x < T_PXW; x++) {
+      const on = tfb[y * T_STRIDE + x] === FG;
+      if (x >= 16) tctx.fillStyle = on ? '#ff8272' : '#13262b';
+      else tctx.fillStyle = on ? '#eef3e8' : '#050a09';
+      tctx.fillRect(x * S, y * S, S, S);
+    }
+  }
+  tctx.strokeStyle = 'rgba(255,255,255,.055)'; tctx.lineWidth = 1;
+  for (let x = 1; x < T_PXW; x++) { tctx.beginPath(); tctx.moveTo(x * S + .5, 0); tctx.lineTo(x * S + .5, T_PXH * S); tctx.stroke(); }
+  for (let y = 1; y < T_PXH; y++) { tctx.beginPath(); tctx.moveTo(0, y * S + .5); tctx.lineTo(T_PXW * S, y * S + .5); tctx.stroke(); }
+  tctx.strokeStyle = 'rgba(255,180,84,.3)'; tctx.lineWidth = 2;
+  tctx.beginPath(); tctx.moveTo(0, 16 * S); tctx.lineTo(T_PXW * S, 16 * S); tctx.stroke();
+  tctx.beginPath(); tctx.moveTo(16 * S, 0); tctx.lineTo(16 * S, T_PXH * S); tctx.stroke();
+  $('fbCursor').style.left = ((scx * 8) / T_PXW * 100) + '%';
+  $('fbCursor').style.top = ((scy * 16) / T_PXH * 100) + '%';
+  $('stCx').textContent = `${scx}, ${scy}`;
+  $('stScroll').textContent = String(sscrolls);
+}
+function fbInit() { tfb.fill(BG); scx = 0; scy = 0; sscrolls = 0; }
+function fbClear() { tfb.fill(BG); scx = 0; scy = 0; }
+function drawCharFB(ch, px, py) {
+  const g = glyphForCode(ch.charCodeAt(0));
+  for (let row = 0; row < 16; row++) {
+    const bits = g[row];
+    for (let col = 0; col < 8; col++) {
+      tfb[(py + row) * T_STRIDE + px + col] = (bits & (0x80 >> col)) ? FG : BG;
+    }
+  }
+}
+function scrollFB() {
+  for (let y = 0; y < T_PXH - 16; y++) for (let x = 0; x < T_STRIDE; x++) tfb[y * T_STRIDE + x] = tfb[(y + 16) * T_STRIDE + x];
+  for (let y = T_PXH - 16; y < T_PXH; y++) for (let x = 0; x < T_STRIDE; x++) tfb[y * T_STRIDE + x] = BG;
+  scy = T_ROWS - 1;
+  sscrolls++;
+}
+function fbPutc(c) {
+  switch (c) {
+    case '\n': scx = 0; scy++; break;
+    case '\r': scx = 0; break;
+    case '\b':
+      if (scx > 0) { scx--; drawCharFB(' ', scx * 8, scy * 16); }
+      else if (scy > 0) { scy--; scx = T_COLS - 1; drawCharFB(' ', scx * 8, scy * 16); }
+      break;
+    default:
+      drawCharFB(c, scx * 8, scy * 16);
+      scx++;
+      if (scx >= T_COLS) { scx = 0; scy++; }
+      break;
+  }
+  if (scy >= T_ROWS) scrollFB();
+}
+function cellMatches(c, r, ch) {
+  let g = null;
+  if (ch && ch !== ' ') g = glyphForCode(ch.charCodeAt(0));
+  for (let row = 0; row < 16; row++) {
+    for (let col = 0; col < 8; col++) {
+      const exp = g ? ((g[row] & (0x80 >> col)) ? FG : BG) : BG;
+      if (tfb[(r * 16 + row) * T_STRIDE + c * 8 + col] !== exp) return false;
+    }
+  }
+  return true;
+}
+function bottomClear() {
+  for (let y = 16; y < 32; y++) for (let x = 0; x < T_STRIDE; x++) if (tfb[y * T_STRIDE + x] !== BG) return false;
+  return true;
+}
+function paddingClear() {
+  for (let y = 0; y < 32; y++) for (let x = 16; x < 20; x++) if (tfb[y * T_STRIDE + x] !== BG) return false;
+  return true;
+}
+const A_ONES = glyphOnes(glyphForCode(65));
+const TESTS = [
+  {
+    name: '初始化', run() {
+      tfb.fill(0xffffffff); fbInit();
+      const ok = tfb.every(v => v === 0) && scx === 0 && scy === 0;
+      return { pass: ok, detail: '预填全 1（640 个 0xFFFFFFFF）→ 调用初始化函数 → <b>640 / 640</b> 个元素全部清零，cx = 0，cy = 0。' };
+    }
+  },
+  {
+    name: '字符绘制 A', run() {
+      fbInit(); fbPutc('A');
+      const ok = cellMatches(0, 0, 'A');
+      return { pass: ok, detail: `在左上角输出 A：<b>128 / 128</b> 个像素与字模逐位一致（${A_ONES} 个白色 + ${128 - A_ONES} 个黑色）。` };
+    }
+  },
+  {
+    name: '自动折行', run() {
+      fbInit(); for (const c of 'ABC') fbPutc(c);
+      const ok = cellMatches(0, 0, 'A') && cellMatches(1, 0, 'B') && cellMatches(0, 1, 'C') && scx === 1 && scy === 1;
+      return { pass: ok, detail: '连续输出 A、B、C：写完右上角 B 后光标自动折到下一行，<b>B 在右上 (1, 0)，C 在左下 (0, 1)</b>，光标 (1, 1)。' };
+    }
+  },
+  {
+    name: '满屏滚动', run() {
+      fbInit(); for (const c of 'ABCD') fbPutc(c);
+      const ok = cellMatches(0, 0, 'C') && cellMatches(1, 0, 'D') && cellMatches(0, 1, null) && cellMatches(1, 1, null) && bottomClear() && sscrolls === 1 && scx === 0 && scy === 1;
+      return { pass: ok, detail: '接着写入 D：写完最后一列立即推进光标并触发 scroll()。<b>首行变为 CD，末行清空</b>（上移 16 行像素），scrolls = 1，光标 (0, 1)。' };
+    }
+  },
+  {
+    name: '退格覆盖', run() {
+      fbInit(); fbPutc('\n'); fbPutc('A'); fbPutc('\b');
+      const erased = cellMatches(0, 1, null);
+      fbPutc('B');
+      const ok = erased && cellMatches(0, 1, 'B') && cellMatches(1, 1, null) && cellMatches(0, 0, null) && scx === 1 && scy === 1;
+      return { pass: ok, detail: '换到末行写 A，退格擦除 A 再写 B：<b>A 被擦除，B 写回原位 (0, 1)</b>，首行保持空白，光标 (1, 1)。' };
+    }
+  },
+  {
+    name: '回车换行', run() {
+      fbInit(); for (const c of ['A', '\r', 'B', '\n', 'C']) fbPutc(c);
+      const ok = cellMatches(0, 0, 'B') && cellMatches(0, 1, 'C') && cellMatches(1, 0, null) && cellMatches(1, 1, null) && scx === 1 && scy === 1;
+      return { pass: ok, detail: '清屏后输入 A、\\r、B、\\n、C：<b>首行左侧为 B，次行左侧为 C</b>。\\r 回到行首，B 覆盖了 A；\\n 移到下一行。' };
+    }
+  },
+  {
+    name: '行尾填充', run() {
+      fbInit(); for (const c of 'ABCD') fbPutc(c);
+      const ok = paddingClear();
+      return { pass: ok, detail: '滚屏后检查每行末尾 4 个元素：<b>32 × 4 = 128 个填充元素</b>全部保持背景色；清零底行和整屏复制都按 stride = 20 处理。' };
+    }
+  }
+];
+
+let testStatus = new Array(7).fill('idle');
+let selectedTest = null, runningIdx = null;
+let runAllRunning = false, runAllTimer = null, runAllToken = 0;
+const testList = $('testList');
+const testRows = [];
+TESTS.forEach((t, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'trow';
+  b.innerHTML = `<span class="tn">${pad2(i + 1)}</span><span class="tt">${t.name}</span><span class="ts"></span>`;
+  b.addEventListener('click', () => { stopRunAll(); runOne(i); });
+  testList.appendChild(b);
+  testRows.push(b);
+});
+function renderTestList() {
+  TESTS.forEach((t, i) => {
+    const st = testStatus[i];
+    const b = testRows[i];
+    b.className = 'trow' + (selectedTest === i ? ' selected' : '') + (st === 'pass' ? ' pass' : st === 'fail' ? ' fail' : '') + (runningIdx === i ? ' running' : '');
+    const ts = b.querySelector('.ts');
+    ts.textContent = runningIdx === i && st === 'idle' ? '● 运行中' : st === 'pass' ? '✓ PASS' : st === 'fail' ? '✗ FAIL' : '○ 未运行';
+  });
+  const rb = $('runAllTests');
+  rb.textContent = runAllRunning ? '■ 停止' : '▶ 运行全部';
+}
+function showTestToast() {
+  const el = $('testToast');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(testToastTimer);
+  testToastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+function renderTestDetail(res, name) {
+  const d = $('testDetail');
+  if (!res) { d.innerHTML = '点击任意一项单独运行；或直接送入字符，观察 cx、cy 与显存像素怎样变化。'; return; }
+  d.innerHTML = `<b>${pad2(selectedTest + 1)} · ${name}</b>　` + (res.pass ? '<span class="ok">✓ PASS</span>' : '<span class="bad">✗ FAIL</span>') + `<br>${res.detail}`;
+}
+function runOne(i) {
+  runningIdx = i;
+  const before = sscrolls;
+  const res = TESTS[i].run();
+  testStatus[i] = res.pass ? 'pass' : 'fail';
+  selectedTest = i;
+  if (sscrolls > before) showTestToast();
+  drawTestFB();
+  renderTestList();
+  renderTestDetail(res, TESTS[i].name);
+  $('lastOp').textContent = `测试 ${pad2(i + 1)} · ${TESTS[i].name}`;
+}
+function stopRunAll() {
+  runAllToken++;
+  clearTimeout(runAllTimer); runAllTimer = null;
+  runAllRunning = false; runningIdx = null;
+  renderTestList();
+}
+function runAllTests() {
+  if (runAllRunning) { stopRunAll(); return; }
+  stopRunAll();
+  const token = runAllToken;
+  testStatus = new Array(7).fill('idle');
+  selectedTest = null;
+  fbInit(); drawTestFB();
+  runAllRunning = true;
+  let i = 0;
+  renderTestList();
+  const step = () => {
+    if (token !== runAllToken) return;
+    if (i >= TESTS.length) {
+      runAllRunning = false; runningIdx = null;
+      renderTestList();
+      return;
+    }
+    runOne(i);
+    i++;
+    runAllTimer = setTimeout(step, 560);
+  };
+  step();
+}
+function resetScrollTests() {
+  stopRunAll();
+  testStatus = new Array(7).fill('idle');
+  selectedTest = null;
+  fbInit(); drawTestFB();
+  renderTestList();
+  renderTestDetail(null);
+  $('lastOp').textContent = '已重置 · 初始化完成';
+}
+function manualOp(c) {
+  stopRunAll();
+  selectedTest = null;
+  const before = sscrolls;
+  fbPutc(c);
+  if (sscrolls > before) showTestToast();
+  drawTestFB();
+  renderTestList();
+  const disp = c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\b' ? '\\b' : `'${c}'`;
+  $('lastOp').textContent = `putc(${disp}) → 光标 (${scx}, ${scy}) · scroll × ${sscrolls}`;
+  $('testDetail').innerHTML = `手动送入 <b>putc(${disp})</b> · 光标 <b>(${scx}, ${scy})</b> · 滚屏 ${sscrolls} 次。<br>点击表 2 任一项，可重新运行对应的自动断言。`;
+}
+['A', 'B', 'C', 'D'].forEach(ch => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = ch; b.title = `送入 '${ch}'`;
+  b.addEventListener('click', () => manualOp(ch));
+  $('charKeys').appendChild(b);
+});
+const SPECIAL_KEYS = [
+  { label: '⌫', small: '\\b', code: '\b', title: '退格 \\b' },
+  { label: '↵', small: '\\n', code: '\n', title: '换行 \\n' },
+  { label: '⇤', small: '\\r', code: '\r', title: '回车 \\r' }
+];
+SPECIAL_KEYS.forEach(k => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.title = k.title;
+  b.innerHTML = `${k.label}<small>${k.small}</small>`;
+  b.addEventListener('click', () => manualOp(k.code));
+  $('charKeys').appendChild(b);
+});
+const clearBtn = document.createElement('button');
+clearBtn.type = 'button'; clearBtn.textContent = '清屏'; clearBtn.title = 'fbcon_clear()';
+clearBtn.addEventListener('click', () => {
+  stopRunAll();
+  selectedTest = null;
+  fbClear(); drawTestFB(); renderTestList(); renderTestDetail(null);
+  $('lastOp').textContent = 'fbcon_clear() → cx, cy 归零';
+});
+$('charKeys').appendChild(clearBtn);
+
+$('testInput').addEventListener('input', e => {
+  const v = e.target.value; e.target.value = '';
+  for (const ch of v) manualOp(ch);
+});
+$('testInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); manualOp('\n'); }
+  else if (e.key === 'Backspace' && e.target.value === '') { e.preventDefault(); manualOp('\b'); }
+});
+$('runAllTests').addEventListener('click', runAllTests);
+$('resetTests').addEventListener('click', resetScrollTests);
+$('fbWrap').addEventListener('mousemove', e => {
+  const rect = testCanvas.getBoundingClientRect();
+  const x = Math.min(T_PXW - 1, Math.max(0, Math.floor((e.clientX - rect.left) / rect.width * T_PXW)));
+  const y = Math.min(T_PXH - 1, Math.max(0, Math.floor((e.clientY - rect.top) / rect.height * T_PXH)));
+  const on = tfb[y * T_STRIDE + x] === FG;
+  const off = (y * T_BYTES_PER_ROW + x * 4) >>> 0;
+  let where;
+  if (x >= 16) where = '行尾填充元素（应始终为背景色）';
+  else where = `字符 c=${Math.floor(x / 8)}, r=${Math.floor(y / 16)} 内像素` + (on ? ' · 前景' : ' · 背景');
+  $('cellInfo').innerHTML = `x=<b>${x}</b>, y=<b>${y}</b> · ${where}<br>addr = B + ${y}×80 + ${x}×4 = <b>B + 0x${off.toString(16).toUpperCase()}</b>`;
+});
+$('fbWrap').addEventListener('mouseleave', () => {
+  $('cellInfo').innerHTML = '悬停显存像素，查看坐标与字节地址';
+});
+
+/* =========================================================================
+   05 · GDT / IDT
+   ========================================================================= */
+const GDT = [
+  { idx: 0, sel: '0x00', name: '空描述符', raw: '0x0000000000000000', isNull: true, role: '全 0 —— 处理器要求第 0 项必须为空' },
+  { idx: 1, sel: '0x08', name: '内核代码段', raw: '0x00AF9A000000FFFF', isNull: false, role: 'P=1 · DPL=0 · S=1 · Type=1010 可执行/可读 · G=1 · L=1（64 位）· 范围 4 GiB' },
+  { idx: 2, sel: '0x10', name: '内核数据段', raw: '0x00CF92000000FFFF', isNull: false, role: 'P=1 · DPL=0 · S=1 · Type=0010 可读/可写 · G=1 · D=1（32 位）· 范围 4 GiB' }
+];
+$('gdtList').innerHTML = GDT.map(g => `
+  <div class="gdt-row${g.isNull ? ' null' : ''}">
+    <div class="gdt-sel">${g.sel}</div>
+    <div>
+      <div class="gdt-name">${g.name}<span style="font:500 11px var(--mono);color:var(--dim);margin-left:7px">GDT[${g.idx}]</span></div>
+      <div class="gdt-role">${g.role}</div>
+    </div>
+    <div class="gdt-raw"><small>64 位原始值</small>${g.raw}</div>
+  </div>`).join('');
+
+const EX_NAMES = ['#DE 除零', '#DB 调试', 'NMI', '#BP 断点', '#OF 溢出', '#BR 越界', '#UD 非法指令', '#NM 设备不可用', '#DF 双重故障', '保留', '#TS 无效 TSS', '#NP 段不存在', '#SS 栈段错误', '#GP 通用保护', '#PF 页故障', '保留', '#MF x87 浮点', '#AC 对齐检查', '#MC 机器检查', '#XM SIMD 浮点', '#VE 虚拟化', '#CP 控制保护', '保留', '保留', '保留', '保留', '保留', '保留', '保留', '保留', '保留', '保留'];
+const IRQ_NAMES = ['IRQ0 定时器', 'IRQ1 键盘', 'IRQ2 级联', 'IRQ3 串口', 'IRQ4 串口', 'IRQ5 并口', 'IRQ6 软驱', 'IRQ7 并口', 'IRQ8 RTC', 'IRQ9 ACPI', 'IRQ10 空闲', 'IRQ11 空闲', 'IRQ12 鼠标', 'IRQ13 FPU', 'IRQ14 IDE', 'IRQ15 IDE'];
+let selectedVec = 32;
+const idtGrid = $('idtGrid');
+const idtCells = [];
+for (let v = 0; v < 48; v++) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  const isEx = v < 32;
+  const cellName = isEx ? EX_NAMES[v].split(' ')[0] : 'IRQ' + (v - 32);
+  const full = isEx ? EX_NAMES[v] : IRQ_NAMES[v - 32];
+  b.className = 'iv ' + (isEx ? 'ex' : 'irq') + (v === 32 ? ' timer' : '');
+  b.title = `向量 0x${v.toString(16).padStart(2, '0')} · ${full}`;
+  b.innerHTML = `<span class="vhex">0x${v.toString(16).padStart(2, '0')}</span><span class="vname">${cellName}</span>`;
+  b.addEventListener('click', () => { selectedVec = v; renderIdt(); });
+  idtGrid.appendChild(b);
+  idtCells.push(b);
+}
+function renderIdt() {
+  idtCells.forEach((b, v) => b.classList.toggle('selected', v === selectedVec));
+  const v = selectedVec;
+  const isEx = v < 32;
+  const full = isEx ? EX_NAMES[v] : IRQ_NAMES[v - 32];
+  let handlerLabel, handlerText, note;
+  if (v === 32) {
+    handlerLabel = '→ timer_handler'; handlerText = 'timer_handler（已注册）';
+    note = 'IRQ0 在 PIC 重映射后对应向量 0x20。timer_init(100) 调用 irq_register(0, timer_handler)，pic_unmask(0) 把主片掩码从 0xFF 改成 0xFE。每次中断：ticks 加一，每满 100 次输出一行计数，处理完由 interrupt_dispatch 发 EOI。';
+  } else if (isEx) {
+    handlerLabel = '→ exception_dispatch'; handlerText = 'exception_dispatch';
+    note = 'CPU 异常：isr' + v + ' 在汇编桩里补上 vector 与 error code，保存现场后交给 exception_dispatch，打印 vector / error / rip / cs / rflags 并停机。';
+  } else {
+    handlerLabel = '未注册处理函数'; handlerText = '未注册';
+    note = 'IDT 中已安装入口 isr' + v + '（selector 0x08、type_attr 0x8E），但 irq_register 没有为 IRQ' + (v - 32) + ' 注册处理函数，对应屏蔽位仍为 1，因此它不会真正触发。';
+  }
+  $('idtDetail').innerHTML = `
+    <div class="id-head"><span class="id-vec">向量 0x${v.toString(16).padStart(2, '0')}（${v}）</span><span class="id-name">${full}</span><span class="id-handler">${handlerLabel}</span></div>
+    <div class="id-gate">
+      <div><span>offset</span><b>&amp;isr${v}</b></div>
+      <div><span>selector</span><b>0x0008 · 内核代码段</b></div>
+      <div><span>ist</span><b>0</b></div>
+      <div><span>type_attr</span><b>0x8E · 64 位中断门</b></div>
+    </div>
+    <p class="id-note">${note}</p>`;
+}
+
+/* =========================================================================
+   全局键盘
+   ========================================================================= */
+document.addEventListener('keydown', e => {
+  if (dlg.open) return;
+  const t = e.target;
+  const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.key === 'f' || e.key === 'F') && !typing) { e.preventDefault(); toggleFs(); return; }
+  if (typing) return;
+  if (e.key >= '1' && e.key <= '5') {
+    showView(['boot', 'elf', 'glyph', 'scroll', 'tables'][Number(e.key) - 1]);
+    return;
+  }
+  if (currentView === 'boot') {
+    if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); nextStep(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); prevStep(); }
+  }
+});
+
+/* =========================================================================
+   初始化
+   ========================================================================= */
+gotoStage(0, { animate: false });
+$('scanBtn').innerHTML = ICON_PLAY + '逐位绘制';
+renderElf();
+renderGlyph();
+resetScrollTests();
+renderIdt();
+showView('boot');
+
+</script>
+
+</body>
+</html>
