@@ -531,10 +531,14 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
             break;
         }
 
+        /*
+         * 传 NULL 缓冲区只查询大小：固件按规范返回 EFI_BUFFER_TOO_SMALL
+         * 并写入所需字节数，这是正常结果，不是错误，不能当失败处理。
+         */
         UINTN new_size = 0;
         EFI_STATUS mm_st = uefi_call_wrapper(BS->GetMemoryMap, 5, &new_size, NULL,
                                              &mm_key, &mm_desc_size, &mm_desc_ver);
-        if (EFI_ERROR(mm_st) || new_size == 0) {
+        if (new_size == 0) {
             fail("GetMemoryMap retry(size)", mm_st);
         }
         new_size += 8 * mm_desc_size;
