@@ -66,7 +66,7 @@ KOBJS := $(BUILD)/entry.o $(BUILD)/kmain.o $(BUILD)/kconsole.o \
          $(BUILD)/kserial.o $(BUILD)/kfbcon.o \
          $(BUILD)/gdt.o $(BUILD)/idt.o $(BUILD)/isr.o $(BUILD)/exceptions.o \
          $(BUILD)/pic.o $(BUILD)/irq.o $(BUILD)/timer.o $(BUILD)/pmm.o \
-         $(BUILD)/vmm.o
+         $(BUILD)/vmm.o $(BUILD)/kstring.o
 
 $(BUILD)/entry.o: kernel/entry.S | $(BUILD)
 	$(KCC) $(KCFLAGS) -c $< -o $@
@@ -109,6 +109,9 @@ $(BUILD)/pmm.o: mm/pmm.c mm/pmm.h include/boot_info.h | $(BUILD)
 
 $(BUILD)/vmm.o: mm/vmm.c mm/vmm.h mm/pmm.h include/boot_info.h | $(BUILD)
 	$(KCC) $(KCFLAGS) -Iinclude -Imm -c $< -o $@
+
+$(BUILD)/kstring.o: kernel/string.c | $(BUILD)
+	$(KCC) $(KCFLAGS) -c $< -o $@
 
 $(BUILD)/kernel.elf: $(KOBJS) kernel/linker.ld
 	$(LD) -m elf_x86_64 -T kernel/linker.ld -z max-page-size=0x1000 -o $@ $(KOBJS)

@@ -59,6 +59,21 @@ typedef struct {
     gop_mode_t *Mode;
 } gop_protocol_t;
 
+/*
+ * 手写的 GOP 结构与固件返回的二进制布局必须完全一致。
+ * 在编译期把大小和关键偏移钉死，避免字段顺序写错时
+ * 读出一组错误的帧缓冲参数。
+ */
+_Static_assert(sizeof(gop_mode_info_t) == 36, "GOP mode info size");
+_Static_assert(__builtin_offsetof(gop_mode_info_t, PixelsPerScanLine) == 32,
+               "GOP PixelsPerScanLine offset");
+_Static_assert(sizeof(gop_mode_t) == 40, "GOP mode size");
+_Static_assert(__builtin_offsetof(gop_mode_t, Info) == 8, "GOP mode Info offset");
+_Static_assert(__builtin_offsetof(gop_mode_t, FrameBufferBase) == 24,
+               "GOP FrameBufferBase offset");
+_Static_assert(sizeof(gop_protocol_t) == 32, "GOP protocol size");
+_Static_assert(__builtin_offsetof(gop_protocol_t, Mode) == 24, "GOP Mode offset");
+
 static EFI_GUID gop_guid = {
     0x9042a9de, 0x23dc, 0x4a38,
     { 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a }
@@ -90,8 +105,12 @@ static inline UINT8 inb(UINT16 port)
 
 #define COM1 0x3F8
 
+/* 虚拟机没有配置串口时，不能死等 LSR 的发送保持位 */
+static int serial_alive = 1;
+
 static void serial_init(void)
 {
+    serial_alive = 1;
     outb(COM1 + 1, 0x00);
     outb(COM1 + 3, 0x80);
     outb(COM1 + 0, 0x01);
@@ -103,9 +122,17 @@ static void serial_init(void)
 
 static void serial_putc(char c)
 {
-    while ((inb(COM1 + 5) & 0x20) == 0) {
+    if (!serial_alive) {
+        return;
     }
-    outb(COM1, (UINT8)c);
+    for (volatile UINT32 spin = 0; spin < 200000u; spin++) {
+        if ((inb(COM1 + 5) & 0x20) != 0) {
+            outb(COM1, (UINT8)c);
+            return;
+        }
+    }
+    /* 超时：视为没有串口，后续只走屏幕，不再阻塞启动 */
+    serial_alive = 0;
 }
 
 static void serial_puts(const char *s)
@@ -490,26 +517,38 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
 
     UINT64 entry_addr = eh->e_entry;
 
-    /* 7. 退出 Boot Services（失败时重新取 map 再试） */
+    /* 7. 退出 Boot Services（失败时重新取 map 再试）
+     *
+     * 注意：st 同时被 GetMemoryMap 重试复用，不能用它判断退出是否成功。
+     * 用独立的 exited 标志记录，只有 ExitBootServices 真正成功才允许跳转。 */
     trace("exiting boot services");
-    for (int attempt = 0; attempt < 8; attempt++) {
-        st = uefi_call_wrapper(BS->ExitBootServices, 2, image, mm_key);
-        if (!EFI_ERROR(st)) {
+    int exited = 0;
+    EFI_STATUS exit_status = EFI_SUCCESS;
+    for (int attempt = 0; attempt < 8 && !exited; attempt++) {
+        exit_status = uefi_call_wrapper(BS->ExitBootServices, 2, image, mm_key);
+        if (!EFI_ERROR(exit_status)) {
+            exited = 1;
             break;
         }
 
         UINTN new_size = 0;
-        uefi_call_wrapper(BS->GetMemoryMap, 5, &new_size, NULL,
-                          &mm_key, &mm_desc_size, &mm_desc_ver);
+        EFI_STATUS mm_st = uefi_call_wrapper(BS->GetMemoryMap, 5, &new_size, NULL,
+                                             &mm_key, &mm_desc_size, &mm_desc_ver);
+        if (EFI_ERROR(mm_st) || new_size == 0) {
+            fail("GetMemoryMap retry(size)", mm_st);
+        }
         new_size += 8 * mm_desc_size;
 
         EFI_MEMORY_DESCRIPTOR *new_map = NULL;
-        uefi_call_wrapper(BS->AllocatePool, 3, EfiLoaderData,
-                          new_size, (void **)&new_map);
-        st = uefi_call_wrapper(BS->GetMemoryMap, 5, &new_size, new_map,
-                               &mm_key, &mm_desc_size, &mm_desc_ver);
-        if (EFI_ERROR(st)) {
-            fail("GetMemoryMap retry", st);
+        mm_st = uefi_call_wrapper(BS->AllocatePool, 3, EfiLoaderData,
+                                  new_size, (void **)&new_map);
+        if (EFI_ERROR(mm_st) || new_map == NULL) {
+            fail("AllocatePool(memory map retry)", mm_st);
+        }
+        mm_st = uefi_call_wrapper(BS->GetMemoryMap, 5, &new_size, new_map,
+                                  &mm_key, &mm_desc_size, &mm_desc_ver);
+        if (EFI_ERROR(mm_st)) {
+            fail("GetMemoryMap retry", mm_st);
         }
 
         mmap = new_map;
@@ -519,12 +558,13 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *systab)
         bi->mmap_desc_size = mm_desc_size;
         bi->mmap_desc_ver  = mm_desc_ver;
     }
-    if (EFI_ERROR(st)) {
-        fail("ExitBootServices", st);
+    if (!exited) {
+        fail("ExitBootServices", exit_status);
     }
 
     /* 固件服务已经失效：从这里开始只能写串口 */
     g_screen = 0;
+    __asm__ volatile ("cli" ::: "memory");
     serial_puts("\n[boot] boot services exited\n");
 
     /* 8. 跳转。loader 与内核都是 SysV，boot_info 走 RDI */
